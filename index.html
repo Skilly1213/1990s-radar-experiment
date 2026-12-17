@@ -46,6 +46,12 @@ label.lay{display:block;margin:2px 0;cursor:pointer}
 .uc{text-align:center;font:bold 14px "Courier New",monospace;background:#ff0;color:#000;border:2px dashed #000;padding:4px;margin:0 auto 8px;max-width:1100px}
 .foot{text-align:center;font-size:13px}
 .cnt{display:inline-block;background:#000;color:#0f0;font:bold 14px "Courier New",monospace;padding:1px 6px;letter-spacing:3px;border:2px inset #888}
+#terminalWindow{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 24px);max-height:80vh;margin:0;overflow:auto}
+#terminalWindow[hidden]{display:none}
+#terminalLog{height:190px;overflow:auto;background:#000;color:#0f0;border:2px inset #808080;padding:6px;font:12px/1.4 "Courier New",monospace;white-space:pre-wrap}
+#terminalForm{display:flex;gap:4px;margin-top:6px}
+#terminalCommand{flex:1;min-width:0;font:14px "Courier New",monospace}
+#terminalClose{border:1px solid #404040;background:#c0c0c0;color:#000;font-weight:bold;cursor:pointer}
 </style>
 </head>
 <body>
@@ -63,14 +69,27 @@ label.lay{display:block;margin:2px 0;cursor:pointer}
 <button class="btn" data-fly="marine">C-MAN &amp; Buoys</button>
 <button class="btn" data-fly="terminal">Muskegon WSR-74C</button>
 <button class="btn" data-fly="ohio">Ohio: KILN &amp; TDAY</button>
+<button class="btn" data-fly="dayton-radar">Downtown Dayton radar</button>
+<button class="btn" id="showRadars">Show all radar imagery</button>
+<button class="btn" id="openTerminal">Open Radar Terminal</button>
 </div>
 <div class="bevel" style="padding:6px;background:#fff;color:#000"><b>Layers:</b><div id="layers"></div></div>
+<div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Automatically simulated alerts:</b>
+<button class="btn" id="refreshAlerts" style="margin-top:4px">Regenerate active alert areas</button>
+<small id="alertCount"></small><br><small>Alerts appear directly on the map as polygon and county-style boundaries. These are simulated, not active NWS alerts.</small></div>
+<div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Simulated SPC convective outlook:</b>
+<select id="spcScenario" style="width:100%;margin-top:4px"><option value="typical">Typical severe-weather day</option><option value="outbreak">Severe weather outbreak</option><option value="tornado">Tornado outbreak</option></select>
+<small><span style="color:#208020">TSTM</span> · <span style="color:#168b45">MRGL</span> · <span style="color:#b4a800">SLGT</span> · <span style="color:#d87700">ENH</span> · <span style="color:#d00000">MDT</span> · <span style="color:#a000a0">HIGH</span><br>Outbreak examples show broader risk areas; tornado outbreak includes illustrative tracks. Simulated, not a forecast.</small></div>
+<div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Simulated winter storms: 2026–27</b>
+<label for="winterDate">Date (through spring 2027)</label><input type="date" id="winterDate" min="2026-12-17" max="2027-04-30" value="2026-12-17" style="width:100%">
+<label for="winterSize">Storm size</label><select id="winterSize" style="width:100%"><option value="mix">Seasonal mix (varies by date)</option><option value="small">Small local snowfall</option><option value="regional">Regional winter storm</option><option value="major">Major winter storm</option></select>
+<small>Fictional snow-area examples for the 2026–27 season, not a forecast.</small></div>
 <div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Dual-pol radar:</b><br>
-<label for="rp">Product</label><select id="rp" style="width:100%"><option value="0">Reflectivity (Z)</option><option value="1">Differential reflectivity (ZDR)</option><option value="2">Correlation coefficient (CC)</option><option value="3">Hydrometeor class (HCA)</option><option value="4">Precipitation type</option><option value="5">Velocity (WSR-88D only)</option></select>
+<label for="rp">Product</label><select id="rp" style="width:100%"><option value="0">Reflectivity (Z)</option><option value="1">Differential reflectivity (ZDR)</option><option value="2">Correlation coefficient (CC)</option><option value="3">Hydrometeor class (HCA)</option><option value="4">Precipitation type</option><option value="5">Velocity (Doppler sites only)</option></select>
 <label for="rd">Date</label><input type="date" id="rd" min="1990-01-01" style="width:100%">
 <button class="btn" id="rn" style="margin-top:4px">Set to now</button>
 <button class="btn" id="rh">Hide radar imagery</button>
-<small>Simulated. Real archives: <a href="https://mrms.ncep.noaa.gov/" target="_blank" rel="noopener">MRMS</a>, <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">Iowa Mesonet</a></small></div>
+<small>Simulated. A velocity couplet suggests rotation, not a confirmed tornado. Low CC can have several causes; a blue patch is only a possible debris-signature cue when colocated with rotation and reflectivity, not proof of a tornado or damage. Real archives: <a href="https://mrms.ncep.noaa.gov/" target="_blank" rel="noopener">MRMS</a>, <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">Iowa Mesonet</a></small></div>
 <div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Atmosphere:</b>
 <label for="wt">Temp <b id="wtv"></b></label><input type="range" id="wt" min="-20" max="110" value="72" style="width:100%">
 <label for="wdp">Dewpoint <b id="wdv"></b></label><input type="range" id="wdp" min="-20" max="85" value="61" style="width:100%">
@@ -81,15 +100,24 @@ label.lay{display:block;margin:2px 0;cursor:pointer}
 </div>
 <div>
 <div id="wrap" class="bevel" tabindex="0" aria-label="Zoomable map of North America with weather systems. Arrow keys pan, plus and minus zoom.">
-<svg id="map"><g id="geo"></g></svg><canvas id="rad"></canvas><svg id="mks"><g id="mk"></g></svg>
+<svg id="map"><g id="geo"></g></svg><canvas id="rad"></canvas><svg id="mks"><g id="spcg" data-l="spc"></g><g id="winterg" data-l="winter"></g><g id="alertg"></g><g id="mk"></g></svg>
 <div id="zc"><button class="btn" id="zi" aria-label="Zoom in">+</button><button class="btn" id="zo" aria-label="Zoom out">&minus;</button><button class="btn" id="zh" aria-label="Reset view" style="font-size:12px">Home</button></div>
 <div id="zr">1.0x</div><div id="rs"></div>
 </div>
-<p style="margin:4px 0">Click any marker for details. Zoom in to see station names. Radar echoes are a <b>simulated</b> low-res sweep, not live data.</p>
+<p style="margin:4px 0">Click any marker for details. Zoom in to see station names. Radar echoes, alert areas, SPC outlooks, and winter storms are <b>simulated</b>, not live data, forecasts, or active warnings; county-style areas are approximate.</p>
 <div id="info" class="bevel" aria-live="polite"></div>
 </div>
 </div></div></div>
 
+<div id="terminalWindow" class="win" role="dialog" aria-modal="false" aria-labelledby="terminalTitle" hidden>
+<div class="tb"><span id="terminalTitle">Simulated Weather Radar Terminal</span><button id="terminalClose" aria-label="Close terminal">X</button></div>
+<div class="body">
+<div id="terminalLog" role="log" aria-live="polite">SIMULATED RADAR TERMINAL
+Type help for available commands.
+Velocity couplets suggest rotation but do not confirm a tornado. Low correlation coefficient can have several causes; a blue patch is only a possible debris-signature cue when colocated with rotation and reflectivity, not proof of a tornado or damage.</div>
+<form id="terminalForm"><input id="terminalCommand" aria-label="Terminal command" autocomplete="off" placeholder="conduct scan"><button class="btn" type="submit" style="width:auto;margin:0">Run</button></form>
+<small>Commands are simulated only: help, conduct scan, play frames, stop frames, status, show velocity, show correlation, show reflectivity, clear.</small>
+</div></div>
 
 <script>
 (function(){
@@ -106,6 +134,10 @@ aaor:{n:"Automated Aircraft Observing and Reporting (AAOR)",y:"With ACARS and AS
 marine:{n:"Coastal and Marine Automation (C-MAN and DOMB)",y:"Real-time marine data",c:"#f90",t:"Systems like the Coastal Marine Automation Network (C-MAN) and Deep Ocean Moored Buoys (DOMB) provided real-time marine weather data from the coasts and the open ocean."},
 terminal:{n:"Muskegon Terminal Airport Radar (WSR-74C)",y:"Terminal airport radar site",c:"#9cf",t:"A terminal airport radar site at Muskegon County Airport (KMKG) on the Lake Michigan shore in Michigan, equipped with a WSR-74C Doppler radar. The WSR-74C is not dual-polarization, so this site shows only color reflectivity (no dual-pol products) with large, low-resolution pixels."},
 tdwr:{n:"Terminal Doppler Weather Radar: Dayton (TDAY)",y:"FAA terminal radar",c:"#fc0",t:"TDAY is the terminal Doppler radar for Dayton, Ohio, used to spot wind shear and tornadoes near the airport. The marker location is approximate. You described it as a WSR-88D, but TDWRs are a separate FAA radar type, so on this map it has Doppler velocity and fine pixels but no dual-pol."},
+customRadar:{n:"Downtown Dayton Custom Weather Radar",y:"Simulated local radar",c:"#0ff",t:"A small, simulated local radar centered in downtown Dayton, Ohio, using the map's simulated radar sweep and product controls. It is not a real radar installation and does not provide live observations."},
+alerts:{n:"Automatically Simulated Alerts",y:"Illustrative map overlays",c:"#f00",t:"A mix of simulated weather alerts is generated across multiple U.S. regions and drawn directly on the map as polygon and county-style boundaries. Severe-weather alerts follow the selected SPC risk areas, and winter alerts follow the selected winter-storm footprint. Use the layer checkbox to show or hide them, or regenerate the active set. These are fictional, not active NWS alerts."},
+spc:{n:"Simulated SPC Convective Outlook",y:"Illustrative risk categories",c:"#ff9800",t:"This simulated outlook uses SPC-style TSTM, Marginal, Slight, Enhanced, Moderate, and High risk areas. Choose an outbreak scenario to see expanded sample polygons; the tornado outbreak scenario also adds illustrative tornado tracks. These shapes are not SPC forecasts or live data."},
+winter:{n:"Simulated Winter Storm Season",y:"2026–27 sample scenarios",c:"#62a9df",t:"Illustrative winter precipitation areas can be small, regional, or major and vary by selected date through April 30, 2027. The seasonal mix is a fictional visualization, not a forecast of actual winter storms."},
 wind:{n:"Wind farms",y:"Radar clutter source",c:"#fff",t:"Wind turbines are tall, fixed and spinning, so radars see them as echoes that never move. On this map they show as bright speckled echoes with jumbled near-zero velocity and low correlation coefficient, which marks them as non-weather. Locations are approximate, and most of these wind farms were built after the 1990s."}
 };
 var asos=[["Seattle",47.4,-122.3],["Portland",45.6,-122.6],["San Francisco",37.6,-122.4],["Los Angeles",33.9,-118.4],["Phoenix",33.4,-112],["Salt Lake City",40.8,-112],["Boise",43.6,-116.2],["Billings",45.8,-108.5],["Denver",39.8,-104.7],["Albuquerque",35,-106.6],["Dallas-Fort Worth",32.9,-97],["Houston",30,-95.3],["Oklahoma City",35.4,-97.6],["Omaha",41.3,-96],["Kansas City",39.3,-94.7],["Minneapolis",44.9,-93.2],["Chicago",42,-87.9],["St. Louis",38.75,-90.4],["Memphis",35,-90],["New Orleans",30,-90.3],["Atlanta",33.6,-84.4],["Miami",25.8,-80.3],["Charlotte",35.2,-80.9],["Washington DC",38.85,-77],["New York",40.6,-73.8],["Boston",42.4,-71],["Detroit",42.2,-83.3],["Cleveland",41.4,-81.9]];
@@ -121,7 +153,7 @@ var us=[[48.4,-124.7],[49,-123],[49,-95],[49.4,-95],[48,-89.5],[46.5,-84.5],[45.
 var ca=[[55,-145],[55,-55],[47,-55],[47,-67.8],[47.4,-69.2],[45,-71.5],[45,-74.7],[44,-76],[43.2,-79],[43,-82.4],[45.3,-82.5],[46.5,-84.5],[48,-89.5],[49.4,-95],[49,-95],[49,-123],[50,-127],[55,-133]];
 var mx=[[32.5,-117.1],[32.5,-114.8],[31.3,-111],[31.3,-108.2],[31.8,-108.2],[31.8,-106.5],[29.7,-104.5],[29,-103],[29.8,-101.5],[28.5,-100.5],[26.4,-99.1],[26,-97.2],[22,-97.8],[18.5,-95],[15,-92],[15,-105],[23,-110],[28,-115]];
 var lakes=[[[46.6,-92],[48.7,-88.3],[48,-85],[46.6,-84.7],[46.8,-88]],[[45.9,-85.5],[45.2,-87],[43,-87.8],[41.7,-87.5],[41.8,-86.5],[43.5,-86.4],[45.5,-85]],[[46,-84],[45.3,-81],[44,-81.7],[43.2,-82.4],[44.3,-83.4],[45.5,-83.5]],[[42.5,-83.2],[41.5,-82.7],[42.2,-79.5],[42.9,-79]],[[43.8,-79.6],[43.3,-77.5],[43.6,-76.2],[44,-77.2]]];
-var geo=document.getElementById("geo"),mk=document.getElementById("mk"),svg=document.getElementById("map");
+var geo=document.getElementById("geo"),mk=document.getElementById("mk"),alertg=document.getElementById("alertg"),spcg=document.getElementById("spcg"),winterg=document.getElementById("winterg"),svg=document.getElementById("map");
 function g(l){var e=E("g",l?{"data-l":l}:{},geo);return e;}
 var base=g();
 for(var lo=-140;lo<=-50;lo+=10){var gx=P(0,lo)[0];E("line",{x1:gx,y1:0,x2:gx,y2:H,stroke:"#fff","stroke-opacity":".4"},base);}
@@ -146,6 +178,58 @@ rt.forEach(function(r){rp.push(E("path",{d:arc(r[0],r[1]),fill:"none",stroke:"#0
 var gg=g("goes");
 [[-75,37],[-135,37]].forEach(function(s,i){var a=P(0,s[0]),b=P(s[1]===37&&i?37:37,i?-122:-75);E("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#fff","stroke-width":2,"stroke-dasharray":"6 5"},gg);});
 
+function drawAlertShapes(shapes){while(alertg.firstChild)alertg.removeChild(alertg.firstChild);shapes.forEach(function(a){E("polygon",{points:pts(a.points),fill:a.color,"fill-opacity":".08",stroke:a.color,"stroke-width":a.type==="county"?2:3,"stroke-dasharray":a.type==="county"?"5 3":"none","data-alert":"true"},alertg);});var count=document.getElementById("alertCount");if(count)count.textContent=shapes.length+" simulated active alert areas";}
+var alertTypes=["911 Telephone Outage","Administrative Message","Air Quality Alert","Air Stagnation Advisory","Ashfall Advisory","Ashfall Warning","Avalanche Advisory","Avalanche Warning","Avalanche Watch","Beach Hazards Statement","Blizzard Warning","Blowing Dust Advisory","Blowing Dust Warning","Blue Alert","Brisk Wind Advisory","Child Abduction Emergency","Civil Danger Warning","Civil Emergency Message","Coastal Flood Advisory","Coastal Flood Statement","Coastal Flood Warning","Coastal Flood Watch","Cold Weather Advisory","Dense Fog Advisory","Dense Smoke Advisory","Dust Advisory","Dust Storm Warning","Earthquake Warning","Evacuation Immediate","Extreme Heat Warning","Extreme Heat Watch","Extreme Cold Warning","Extreme Cold Watch","Extreme Fire Danger","Extreme Wind Warning","Fire Warning","Fire Weather Watch","Flash Flood Statement","Flash Flood Warning","Flash Flood Watch","Flood Advisory","Flood Statement","Flood Warning","Flood Watch","Freeze Warning","Freeze Watch","Freezing Fog Advisory","Freezing Spray Advisory","Frost Advisory","Gale Warning","Gale Watch","Hazardous Materials Warning","Hazardous Seas Warning","Hazardous Seas Watch","Hazardous Weather Outlook","Heat Advisory","Heavy Freezing Spray Warning","Heavy Freezing Spray Watch","High Surf Advisory","High Surf Warning","High Wind Warning","High Wind Watch","Hurricane Force Wind Warning","Hurricane Force Wind Watch","Hurricane Warning","Hurricane Watch","Hydrologic Outlook","Ice Storm Warning","Lake Effect Snow Warning","Lake Wind Advisory","Lakeshore Flood Advisory","Lakeshore Flood Statement","Lakeshore Flood Warning","Lakeshore Flood Watch","Law Enforcement Warning","Local Area Emergency","Low Water Advisory","Marine Weather Statement","Nuclear Power Plant Warning","Radiological Hazard Warning","Red Flag Warning","Rip Current Statement","Severe Thunderstorm Warning","Severe Thunderstorm Watch","Severe Weather Statement","Shelter In Place Warning","Short Term Forecast","Small Craft Advisory","Snow Squall Warning","Special Marine Warning","Special Weather Statement","Storm Surge Warning","Storm Surge Watch","Storm Warning","Storm Watch","Test","Tornado Warning","Tornado Watch","Tropical Cyclone Local Statement","Tropical Storm Warning","Tropical Storm Watch","Tsunami Advisory","Tsunami Warning","Tsunami Watch","Typhoon Warning","Typhoon Watch","Volcano Warning","Wind Advisory","Winter Storm Warning","Winter Storm Watch","Winter Weather Advisory"];
+var autoAlertTypes=alertTypes.filter(function(name){return /Alert|Advisory|Warning|Watch|Statement|Outlook|Forecast/.test(name)&&!/(911|Administrative|Blue Alert|Child Abduction|Civil|Earthquake|Evacuation|Hazardous Materials|Law Enforcement|Local Area|Nuclear|Radiological|Shelter|Test)/.test(name);});
+var generalAlertTypes=autoAlertTypes.filter(function(name){return !/(Tornado|Severe Thunderstorm|Severe Weather|Winter Storm|Winter Weather|Snow Squall|Blizzard|Lake Effect Snow|Ice Storm|Freeze|Frost|Cold Weather|Freezing)/.test(name);});
+function selectedAlertShapes(name){var upper=name.toUpperCase(),county=/Advisory|Watch|Statement|Outlook|Forecast|Local Statement/.test(name),color=/Tornado|Severe Thunderstorm|Hurricane|Typhoon|Tsunami|Blizzard|Dust Storm|Extreme Wind/.test(name)?"#e00000":/Flood|Hydrologic|Coastal|Lakeshore|Marine|Surf|Gale|Small Craft|Rip Current|Water|Sea|Storm Surge/.test(name)?"#087f8c":/Winter|Snow|Ice|Freeze|Frost|Cold|Avalanche|Freezing/.test(name)?"#7645b8":/Heat|Fire|Air Quality|Smoke|Dust|Ashfall/.test(name)?"#d66a00":"#2474c8";
+var polygon=[[39.98,-84.45],[40.02,-84.22],[39.88,-84.08],[39.72,-84.18],[39.76,-84.42]],countyA=[[40.08,-84.35],[40.22,-84.35],[40.22,-84.13],[40.08,-84.13]],countyB=[[39.88,-84.35],[40.08,-84.35],[40.08,-84.13],[39.88,-84.13]];
+function shape(type,points,label){return{name:upper,type:type,color:color,points:points,label:label};}
+if(name==="Special Weather Statement")return[shape("polygon",[[39.82,-84.53],[39.93,-84.43],[39.88,-84.25],[39.75,-84.27],[39.69,-84.42]],[39.81,-84.4]),shape("county",[[39.68,-84.35],[39.88,-84.35],[39.88,-84.13],[39.68,-84.13]],[39.77,-84.24])];
+if(county)return[shape("county",countyA,[40.15,-84.24]),shape("county",countyB,[39.98,-84.24])];
+return[shape("polygon",polygon,[39.88,-84.27])];}
+function polygonCenter(points){var la=0,lo=0;points.forEach(function(p){la+=p[0];lo+=p[1];});return[la/points.length,lo/points.length];}
+function polygonAlert(name,center,color,radius){var points=[],sides=6,phase=Math.random()*6.283;for(var i=0;i<sides;i++){var angle=phase+i*6.283/sides,r=.75+Math.random()*.35;points.push([center[0]+Math.sin(angle)*radius*r,center[1]+Math.cos(angle)*radius*r]);}return{name:name,type:"polygon",color:color,points:points};}
+function countyAlerts(name,center,color,count){var shapes=[],w=.26,h=.22;for(var i=0;i<count;i++){var col=i%3,row=Math.floor(i/3),lat=center[0]-row*h,lon=center[1]+(col-1)*w;shapes.push({name:name,type:"county",color:color,points:[[lat,lon],[lat,lon+w],[lat-h,lon+w],[lat-h,lon]]});}return shapes;}
+function allAlertShapes(){var centers=[[48,-122],[46,-117],[44,-112],[47,-107],[46,-102],[46,-97],[45,-92],[44,-87],[43,-82],[42,-77],[40,-74],[40,-80],[39,-84],[39,-89],[38,-94],[37,-99],[36,-103],[36,-108],[35,-112],[35,-117],[34,-100],[34,-97],[34,-90],[33,-84],[32,-97],[32,-90],[31,-85],[30,-96],[29,-90],[28,-82],[27,-80],[37,-122]],shapes=[],i,j;
+for(i=centers.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));var temp=centers[i];centers[i]=centers[j];centers[j]=temp;}
+for(i=0;i<18;i++){var name=generalAlertTypes[Math.floor(Math.random()*generalAlertTypes.length)],style=selectedAlertShapes(name)[0],center=centers[i];if(style.type==="county"||Math.random()<.4)shapes=shapes.concat(countyAlerts(name,center,style.color,2+Math.floor(Math.random()*4)));else shapes.push(polygonAlert(name,center,style.color,.35+Math.random()*.25));}
+var scenario=spcScenario.value,riskNames=scenario==="typical"?["SLGT"]:scenario==="outbreak"?["ENH","MDT"]:["MDT","HIGH"],riskAreas=spcScenarios[scenario].filter(function(a){return riskNames.indexOf(a.risk)>=0;}),severeNames=scenario==="tornado"?["Tornado Warning","Severe Thunderstorm Warning","Severe Weather Statement"]:["Severe Thunderstorm Warning","Severe Weather Statement"],severeCount=scenario==="typical"?4:scenario==="outbreak"?8:12;
+for(i=0;i<severeCount;i++){var area=riskAreas[i%riskAreas.length],center=polygonCenter(area.points),vertex=area.points[Math.floor(Math.random()*area.points.length)];center=[center[0]+(vertex[0]-center[0])*.18,center[1]+(vertex[1]-center[1])*.18];name=scenario==="tornado"&&i%2===0?"Tornado Warning":severeNames[Math.floor(Math.random()*severeNames.length)];var severeColor=name==="Tornado Warning"?"#d00000":"#e87500";if(i%3===0)shapes=shapes.concat(countyAlerts(name,center,severeColor,2+Math.floor(Math.random()*3)));else shapes.push(polygonAlert(name,center,severeColor,.18+Math.random()*.12));}
+var winterMode=currentWinterMode(),winterName=winterMode==="small"?"Winter Weather Advisory":winterMode==="regional"?"Winter Storm Watch":"Winter Storm Warning",winterCenter=polygonCenter(winterScenarios[winterMode][0].points),winterTotal=winterMode==="small"?3:winterMode==="regional"?9:18;shapes=shapes.concat(countyAlerts(winterName,winterCenter,"#7040ad",winterTotal));return shapes;}
+var spcScenarios={
+typical:[
+{risk:"TSTM",color:"#66aa66",points:[[45,-106],[45,-96],[41,-90],[35,-91],[32,-99],[36,-105]]},
+{risk:"MRGL",color:"#168b45",points:[[43,-103],[42,-96],[38,-92],[34,-95],[34,-101],[38,-104]]},
+{risk:"SLGT",color:"#e4d400",points:[[41,-101],[40,-96],[37,-93],[35,-96],[36,-100],[38,-102]]}
+],
+outbreak:[
+{risk:"TSTM",color:"#66aa66",points:[[47,-108],[47,-94],[43,-87],[35,-88],[30,-97],[34,-106],[41,-109]]},
+{risk:"MRGL",color:"#168b45",points:[[45,-105],[44,-95],[40,-89],[34,-91],[32,-99],[37,-105]]},
+{risk:"SLGT",color:"#e4d400",points:[[43,-103],[42,-96],[39,-90],[35,-92],[34,-99],[38,-103]]},
+{risk:"ENH",color:"#e87500",points:[[41,-101],[40,-96],[38,-91],[35,-94],[36,-99],[38,-101]]},
+{risk:"MDT",color:"#d00000",points:[[39,-99],[39,-95],[37,-92],[35,-94],[36,-98]]},
+{risk:"HIGH",color:"#a000a0",points:[[38,-97],[38,-95],[36.5,-93],[36,-95],[36.8,-97]]}
+],
+tornado:[
+{risk:"TSTM",color:"#66aa66",points:[[48,-106],[47,-93],[43,-86],[35,-87],[30,-96],[33,-105],[41,-109]]},
+{risk:"MRGL",color:"#168b45",points:[[45,-104],[44,-95],[40,-89],[34,-90],[32,-98],[37,-104]]},
+{risk:"SLGT",color:"#e4d400",points:[[43,-102],[42,-96],[39,-90],[35,-92],[34,-99],[38,-103]]},
+{risk:"ENH",color:"#e87500",points:[[41,-100],[40,-95],[38,-91],[35,-93],[36,-99],[38,-101]]},
+{risk:"MDT",color:"#d00000",points:[[39,-98],[39,-94],[37,-91],[35,-94],[36,-98]]},
+{risk:"HIGH",color:"#a000a0",points:[[38,-97],[38,-95],[36.5,-93],[36,-95],[36.8,-97]]}
+]};
+function drawSPCScenario(key){while(spcg.firstChild)spcg.removeChild(spcg.firstChild);var areas=spcScenarios[key];areas.forEach(function(a){var poly=E("polygon",{points:pts(a.points),fill:a.color,"fill-opacity":".16",stroke:a.color,"stroke-width":2,"stroke-linejoin":"round","data-risk":a.risk},spcg);});if(key==="tornado"){[[[34.5,-100],[36.5,-97],[38.5,-94],[40,-92]],[[35,-98],[37,-95],[39,-92],[41,-90]],[[33.5,-96],[35.5,-93],[37.5,-91]],[[36,-101],[38,-98],[40,-96],[42,-94]]].forEach(function(track){E("polyline",{points:pts(track),fill:"none",stroke:"#64152f","stroke-width":2.5,"stroke-dasharray":"5 3","stroke-linecap":"round","data-risk":"TORNADO TRACK"},spcg);});}}
+var spcScenario=document.getElementById("spcScenario");
+drawSPCScenario(spcScenario.value);
+var winterScenarios={
+small:[{points:[[42.4,-87.5],[42.7,-85.5],[41.7,-83.8],[40.4,-84.1],[39.8,-85.7],[40.8,-87.4]],color:"#77c8f2"}],
+regional:[{points:[[47,-101],[47.5,-94],[45,-87],[41,-82],[37.5,-85],[38,-93],[42,-100]],color:"#77c8f2"},{points:[[44.5,-96],[44,-90],[41.5,-86],[39.5,-88],[40,-94]],color:"#3b9dd5"}],
+major:[{points:[[49,-108],[50,-99],[48,-89],[45,-80],[41,-74],[36,-77],[33,-84],[35,-96],[41,-105]],color:"#77c8f2"},{points:[[46,-101],[47,-94],[45,-87],[41,-80],[37,-82],[36,-91],[40,-99]],color:"#3b9dd5"},{points:[[43,-96],[44,-90],[42,-84],[39,-82],[38,-88],[40,-94]],color:"#176baf"}]};
+var winterDate=document.getElementById("winterDate"),winterSize=document.getElementById("winterSize");
+function currentWinterMode(){var mode=winterSize.value;if(mode==="mix"){var start=Date.UTC(2026,11,17),end=Date.UTC(2027,3,30),picked=Date.parse(winterDate.value+"T00:00:00Z");if(!isFinite(picked))picked=start;picked=Math.max(start,Math.min(end,picked));var phase=Math.floor((picked-start)/86400000)%12;mode=phase<5?"small":phase<9?"regional":"major";}return mode;}
+function drawWinterScenario(){while(winterg.firstChild)winterg.removeChild(winterg.firstChild);var mode=currentWinterMode();winterScenarios[mode].forEach(function(a){E("polygon",{points:pts(a.points),fill:a.color,"fill-opacity":".2",stroke:a.color,"stroke-width":2.5,"stroke-linejoin":"round","data-winter-size":mode},winterg);});}
+drawWinterScenario();drawAlertShapes(allAlertShapes());
 var items=[],SH={};
 function mkItem(l,name,la,lo,shape,r,col,label,big){var q=P(la,lo),gr=E("g",{"class":"m",tabindex:0,role:"button","aria-label":name,"data-l":l},mk);
 E("circle",{r:16,fill:"transparent"},gr);var s;
@@ -162,6 +246,7 @@ aw.forEach(function(a){mkItem("awips","AWIPS forecast office: "+a[0],a[1],a[2],"
 rt.forEach(function(r){var m=[(r[0][0]+r[1][0])/2+4,(r[0][1]+r[1][1])/2];mkItem("aaor","Aircraft reports: "+r[2],m[0],m[1],"ci",5,"#0ff",r[2]);});
 mar.forEach(function(a){mkItem("marine",a[0],a[1],a[2],a[3]?"ci":"di",a[3]?8:6,a[3]?"#06f":"#f90",a[0].split(": ")[1]);});
 mkItem("terminal","Muskegon County Airport (KMKG): WSR-74C Doppler radar",43.17,-86.24,"di",9,"#9cf","Muskegon (KMKG) WSR-74C",1).ri=16;
+mkItem("customRadar","Custom Weather Radar: Downtown Dayton, OH",39.7589,-84.1916,"ci",6,"#0c0","Dayton custom radar",1).ri=30;
 ex.forEach(function(a,j){var t=!!a[4],it=mkItem(t?"tdwr":"nexrad",(t?"TDWR: ":"WSR-88D: ")+a[0]+" ("+a[3]+")",a[1],a[2],t?"di":"ci",t?8:6,t?"#fc0":"#0c0",a[0]+" ("+a[3]+")",1);it.ri=17+j;if(!t)it.id=a[3];});
 WF.forEach(function(f){mkItem("wind","Wind farm: "+f[0],f[1],f[2],"ci",4,"#fff",f[0]);});
 var plane=E("text",{"font-size":22,"text-anchor":"middle"},mk);plane.textContent="✈";plane.setAttribute("data-l","aaor");
@@ -171,7 +256,7 @@ function size(){var r=svg.getBoundingClientRect();return[r.width,r.height];}
 function minS(){var z=size();return Math.max(z[0]/W,z[1]/H);}
 function clampV(){var z=size();v.s=Math.max(minS(),Math.min(40,v.s));v.tx=Math.min(0,Math.max(z[0]-W*v.s,v.tx));v.ty=Math.min(0,Math.max(z[1]-H*v.s,v.ty));}
 var tm=0;
-function upd(){clampV();geo.setAttribute("transform","translate("+v.tx+" "+v.ty+") scale("+v.s+")");
+function upd(){clampV();geo.setAttribute("transform","translate("+v.tx+" "+v.ty+") scale("+v.s+")");alertg.setAttribute("transform","translate("+v.tx+" "+v.ty+") scale("+v.s+")");spcg.setAttribute("transform","translate("+v.tx+" "+v.ty+") scale("+v.s+")");winterg.setAttribute("transform","translate("+v.tx+" "+v.ty+") scale("+v.s+")");
 items.forEach(function(it){it.g.setAttribute("transform","translate("+(it.x*v.s+v.tx)+" "+(it.y*v.s+v.ty)+")");if(it.t)it.t.style.display=(v.s>=(it.big?1.6:2.4))?"":"none";});
 document.getElementById("zr").textContent=(v.s/minS()).toFixed(1)+"x";fg.style.display=v.s>=5?"":"none";drawRadar(performance.now());}
 function zoomAt(cx,cy,f){var o=v.s;v.s=Math.max(minS(),Math.min(40,o*f));var k=v.s/o;v.tx=cx-(cx-v.tx)*k;v.ty=cy-(cy-v.ty)*k;upd();}
@@ -194,9 +279,10 @@ document.getElementById("zi").onclick=function(){var z=size();zoomAt(z[0]/2,z[1]
 document.getElementById("zo").onclick=function(){var z=size();zoomAt(z[0]/2,z[1]/2,1/1.5);};
 document.getElementById("zh").onclick=function(){fly(37,-98,1.2);};
 var lay=document.getElementById("layers");
-Object.keys(L).forEach(function(k){var lb=document.createElement("label");lb.className="lay";lb.innerHTML='<input type="checkbox" checked data-t="'+k+'"> <span style="background:'+L[k].c+';border:1px solid #000">&nbsp;&nbsp;</span> '+k.toUpperCase();lay.appendChild(lb);});
+Object.keys(L).forEach(function(k){var lb=document.createElement("label");lb.className="lay";lb.innerHTML='<input type="checkbox" checked data-t="'+k+'"> <span style="background:'+L[k].c+';border:1px solid #000">&nbsp;&nbsp;</span> '+(k==="alerts"?"AUTO ALERTS":k.toUpperCase());lay.appendChild(lb);});
+lay.querySelector('[data-t="alerts"]').parentNode.querySelector("span").style.background="#e00000";
 var rl=document.createElement("label");rl.className="lay";rl.innerHTML='<input type="checkbox" checked data-t="radar"> <span style="background:#e00;border:1px solid #000">&nbsp;&nbsp;</span> RADAR (SIM)';lay.appendChild(rl);
-lay.addEventListener("change",function(e){var k=e.target.dataset.t,d=e.target.checked?"":"none";if(k==="radar"){radarOn=e.target.checked;drawRadar(performance.now());return;}wrap.querySelectorAll('[data-l="'+k+'"]').forEach(function(n){n.style.display=d;});});
+lay.addEventListener("change",function(e){var k=e.target.dataset.t,d=e.target.checked?"":"none";if(k==="radar"){radarOn=e.target.checked;drawRadar(performance.now());return;}if(k==="alerts"){alertg.style.display=d;return;}wrap.querySelectorAll('[data-l="'+k+'"]').forEach(function(n){n.style.display=d;});});
 var info=document.getElementById("info"),cur=null,selG=null;
 function show(k,name,id){cur={k:k,name:name,id:id};var o=L[k];info.innerHTML="";var h=document.createElement("h2");h.textContent=o.n;info.appendChild(h);
 var y=document.createElement("span");y.className="yr";y.textContent=o.y;info.appendChild(y);
@@ -206,6 +292,10 @@ if(id){var n2=document.createElement("p");n2.textContent=(cfg[nid.indexOf(id)].d
 var bt=document.createElement("button");bt.className="btn";bt.style.width="auto";bt.textContent="Ask Claude: live status today";info.appendChild(bt);
 var ans=document.createElement("div");ans.id="ans";ans.hidden=true;info.appendChild(ans);
 bt.onclick=function(){ask(bt,ans);};}
+document.getElementById("refreshAlerts").onclick=function(){var shapes=allAlertShapes();drawAlertShapes(shapes);show("alerts","Generated "+shapes.length+" active areas");};
+spcScenario.addEventListener("change",function(){drawSPCScenario(this.value);drawAlertShapes(allAlertShapes());show("spc",this.options[this.selectedIndex].text);});
+winterSize.addEventListener("change",function(){drawWinterScenario();drawAlertShapes(allAlertShapes());show("winter",this.options[this.selectedIndex].text+" — "+winterDate.value);});
+winterDate.addEventListener("change",function(){drawWinterScenario();drawAlertShapes(allAlertShapes());show("winter",winterSize.options[winterSize.selectedIndex].text+" — "+this.value);});
 async function ask(bt,ans){ans.hidden=false;ans.textContent="Dialing up the Internet...";
 try{var sm=window.claude&&await claude.use("sample");if(!sm){ans.textContent="Live lookups are only available when this page is open in Claude.";return;}
 var what=cur.id?"What is the current weather, precipitation and any severe weather alerts near the "+cur.name.replace("WSR-88D: ","")+" radar site "+(rdate?"on "+rdate:"right now")+"?":cur.name&&cur.name.indexOf("ASOS: ")===0?"What is the current weather observation at "+cur.name.slice(6)+" right now? Then add one sentence on how ASOS is used today.":"What is the status of "+L[cur.k].n+" today in 2026? Has it been upgraded or replaced, and by what?";
@@ -214,16 +304,18 @@ ans.textContent=r.text;(r.sources||[]).slice(0,3).forEach(function(s){if(/^https
 catch(err){ans.textContent=err&&err.code==="not_granted"?"Permission was declined, so no live lookup.":"The lookup failed. Try again in a moment.";}}
 mk.addEventListener("click",function(e){var n=e.target.closest(".m");if(!n||moved)return;if(selG)selG.classList.remove("sel");selG=n;n.classList.add("sel");if(n._it.ri!==undefined){selRad=n._it.ri;stat();drawRadar(performance.now());}show(n._it.l,n._it.name,n._it.id);});
 mk.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){var n=e.target.closest(".m");if(n){e.preventDefault();moved=0;n.dispatchEvent(new MouseEvent("click",{bubbles:true}));}}});
-var F={asos:[39,-98,1.6],nexrad:[35.24,-97.46,3],goes:[20,-105,1.1],awips:[39,-77,2.4],aaor:[37,-98,1.6],marine:[36,-75,1.8],terminal:[43.17,-86.24,6],ohio:[39.7,-84.1,5]};
-document.querySelectorAll("[data-fly]").forEach(function(b){b.onclick=function(){var k=b.dataset.fly,f=F[k];fly(f[0],f[1],f[2]);show(k==="ohio"?"nexrad":k);};});
+var F={asos:[39,-98,1.6],nexrad:[35.24,-97.46,3],goes:[20,-105,1.1],awips:[39,-77,2.4],aaor:[37,-98,1.6],marine:[36,-75,1.8],terminal:[43.17,-86.24,6],ohio:[39.7,-84.1,5],"dayton-radar":[39.7589,-84.1916,8]};
+document.querySelectorAll("[data-fly]").forEach(function(b){b.onclick=function(){var k=b.dataset.fly,f=F[k];fly(f[0],f[1],f[2]);if(k==="dayton-radar"){selRad=30;stat();drawRadar(performance.now());}show(k==="ohio"?"nexrad":k==="dayton-radar"?"customRadar":k);};});
+document.getElementById("showRadars").onclick=function(){allImg=!allImg;this.textContent=allImg?"Hide all radar imagery":"Show all radar imagery";if(allImg){["nexrad","tdwr","terminal","customRadar","radar"].forEach(function(k){var cb=lay.querySelector('[data-t="'+k+'"]');if(cb&&!cb.checked){cb.checked=true;cb.dispatchEvent(new Event("change",{bubbles:true}));}});fly(39,-98,minS());}stat();drawRadar(performance.now());};
 var t0=performance.now(),pl=null;
 (function loop(t){var p=rp[0],len=p.getTotalLength(),f=rm?.5:((t-t0)/9000)%1,pt=p.getPointAtLength(f*len),pt2=p.getPointAtLength(Math.min(len,f*len+2));
 var x=pt.x*v.s+v.tx,y=pt.y*v.s+v.ty,ang=Math.atan2(pt2.y-pt.y,pt2.x-pt.x)*180/Math.PI;plane.setAttribute("transform","translate("+x+" "+y+") rotate("+ang+")");plane.setAttribute("dy","7");if(!rm)requestAnimationFrame(loop);})(t0);
-var cv=document.getElementById("rad"),cx=cv.getContext("2d"),radarOn=true,lastD=0;
-var rads=nex.concat([["Muskegon, MI",43.17,-86.24]],ex),prod=0,ds=Math.floor(Date.now()/864e5),rdate=null;
+var cv=document.getElementById("rad"),cx=cv.getContext("2d"),radarOn=true,lastD=0,allImg=false;
+var rads=nex.concat([["Muskegon, MI",43.17,-86.24]],ex,[["Downtown Dayton Custom Radar, OH",39.7589,-84.1916]]),prod=0,ds=Math.floor(Date.now()/864e5),rdate=null;
 var rs=document.getElementById("rs"),rd=document.getElementById("rd");rd.max=new Date().toISOString().slice(0,10);
-function stat(){rs.textContent="Dual-pol "+["reflectivity","ZDR","CC","hydrometeor class","precip type","velocity"][prod]+" | "+(rdate||"now")+" | SIMULATED"+(selRad==null?" | click a radar site":"")+(evtDay()?(selRad===16?" | Muskegon frames from Jack Bushong sketches":" | clear day: only interference shows. Click KMKG for the 1994 frames"):"");}
-function pc(d,wx,wy,r,nm){if(nm>=3){if(prod===0&&nm===4)return["#777","#999","#bbb"][hs(wx,wy,3)*3|0];if(prod===4)return"#999";if(prod===5)return nm===6?vc((hs(wx,wy,4)-.5)*9):"#9a9";}if(prod===5&&!nm)return vc(vel(wx,wy,vc0,vts));if(nm===1&&prod===0)return"#fff";if(gy&&prod===0){var l=Math.max(70,Math.min(255,Math.round(70+(d-12)*3.6)));return"rgb("+l+","+l+","+l+")";}var sm=Math.sin(wx*.21+ds)*Math.sin(wy*.17+Date.now()/25e3),as=Math.abs(sm),hail=d>=50,zdr,cc,k;
+function stat(){rs.textContent="Dual-pol "+["reflectivity","ZDR","CC","hydrometeor class","precip type","velocity"][prod]+" | "+(rdate||"now")+" | SIMULATED"+(allImg?" | all radar imagery shown":selRad==null?" | click a radar site":"")+(evtDay()?(selRad===16?" | Muskegon frames from Jack Bushong sketches":" | clear day: only interference shows. Click KMKG for the 1994 frames"):"");}
+function debrisSignature(wx,wy,ts){var S=stc(ts);for(var i=0;i<S.length;i++){var q=S[i];if(!q.tor||q.a<.85)continue;if(Math.hypot(wx-q.x,wy-q.y)<Math.max(1.2,q.g*.2))return true;}return false;}
+function pc(d,wx,wy,r,nm){if(prod===2&&(nm===3||!nm)&&d>=28&&debrisSignature(wx,wy,vts))return"#168bff";if(nm>=3){if(prod===0&&nm===4)return["#777","#999","#bbb"][hs(wx,wy,3)*3|0];if(prod===4)return"#999";if(prod===5)return nm===6?vc((hs(wx,wy,4)-.5)*9):nm===3?vc(vel(wx,wy,vc0,vts)):"#9a9";}if(prod===5&&!nm)return vc(vel(wx,wy,vc0,vts));if(nm===1&&prod===0)return"#fff";if(gy&&prod===0){var l=Math.max(70,Math.min(255,Math.round(70+(d-12)*3.6)));return"rgb("+l+","+l+","+l+")";}var sm=Math.sin(wx*.21+ds)*Math.sin(wy*.17+Date.now()/25e3),as=Math.abs(sm),hail=d>=50,zdr,cc,k;
 if(hail){zdr=.2*sm;cc=.8-.08*as;k=5;}else{zdr=Math.max(-.3,Math.min(3,.06*(d-12)+.6*sm));if(d>=38&&sm>.3)zdr+=1.4;cc=.985-.012*as;k=d<24?1:d<34?2:3;if(d<20){cc=.9-.1*as;k=0;}}
 if(WX.t<=0){zdr=.3+.2*sm;cc=.975;k=6;}
 if(nm){zdr=nm===1?3.2:.4;cc=nm===1?.75:nm>=3?.6:.8;k=0;}
@@ -239,7 +331,7 @@ document.getElementById("rn").onclick=function(){rd.value="";rdate=null;ds=Math.
 stat();
 function hs(x,y,s){var n=Math.sin(x*12.9898+y*78.233+s*37.719)*43758.5453;return n-Math.floor(n);}
 function bin(sx,sy,s,r0,r1,b0,b1){var o=1.5708;cx.beginPath();cx.arc(sx,sy,r1*s,b0-o,b1-o);cx.arc(sx,sy,r0*s,b1-o,b0-o,true);cx.closePath();cx.fill();}
-var gy=false,cfg=[{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:7},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:4},{g:1,dp:0,px:6},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:0,dp:0,px:7,rs:1}].concat(ex.map(function(a){return a[4]?{g:0,dp:0,px:2,rs:1,v:1}:{g:0,dp:1,px:3,v:1};}));cfg.forEach(function(c,j){if(c.v===undefined)c.v=j<16;});
+var gy=false,cfg=[{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:7},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:4},{g:1,dp:0,px:6},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:0,dp:0,px:7,rs:1}].concat(ex.map(function(a){return a[4]?{g:0,dp:0,px:2,rs:1,v:1}:{g:0,dp:1,px:3,v:1};}),[{g:0,dp:1,px:2,rs:.3,v:1}]);cfg.forEach(function(c,j){if(c.v===undefined)c.v=j<16;});
 function evtDay(){return rdate==="1994-03-08"||rdate==="1994-03-09";}
 var FR=[[[42.34,-86.33]],[[42.37,-86.33],[42.16,-86.32],[41.89,-86.34]],[[42.34,-86.35],[42.18,-86.51],[42.13,-86.0]],[[42.40,-86.43],[42.13,-86.56],[42.13,-86.08],[41.96,-86.26]],[[42.40,-86.79],[42.10,-86.51],[42.09,-86.0]],[[42.49,-86.80],[42.18,-86.56],[42.25,-86.31],[41.98,-86.21]],[[42.47,-86.86],[42.20,-87.08],[42.15,-86.60]],[[42.19,-87.28],[42.08,-87.44],[42.05,-87.10]],[[41.91,-87.54]]];
 var SC=null,SCt=-1,SCv=-1,wxv=0,vc0=[0,0],vts=0,WX={t:22,td:16,cape:1500,sh:35,mode:0};
@@ -249,7 +341,7 @@ if(m===3){for(k=0;k<10;k++)o.push({x:300+((hs(k,1,3)*900+ts*.3+ds*53*(k+1))%900)
 else if(m===2){var cx0=320+((ts*.6+ds*47)%700),cy0=110+hs(ds,1,2)*160;for(k=0;k<18;k++){j=k/8.5-1;o.push({x:cx0+j*25+16*(1-j*j),y:cy0+j*66,g:7+4*hs(k,3,3),a:Math.min(1.5,(.85+.35*hs(ds,k,5))*mult),mv:j*j<.6&&hs(k,4,4)>.5});}
 for(k=0;k<8;k++){j=k/3.5-1;o.push({x:cx0+j*25-22-8*hs(k,5,3),y:cy0+j*66,g:12+4*hs(k,6,3),a:.38*mult});}}
 else{n=Math.round(Math.max(2,Math.min(26,4+WX.td*.8)));for(k=0;k<n;k++)o.push({x:300+((hs(k,1,3)*900+ts*.5+ds*53*(k+1))%900),y:70+hs(k,2,3)*360+30*Math.sin(ts*.05+k+ds),g:6+5*hs(k,3,3),a:Math.min(1.5,(.5+.6*hs(ds,k,5))*mult)});
-if(ca>=1500&&WX.sh>=35){var tc=0;o.sort(function(p,q2){return q2.a-p.a;});o.forEach(function(q){if(tc<3&&q.a>=.9){q.tor=1;tc++;}});}}
+if(ca>=1500&&WX.sh>=35){if(selRad!==null&&WX.mode!==2){var station=rads[selRad],origin=P(station[1],station[2]);o.push({x:origin[0]+4,y:origin[1]-3,g:5,a:1.35,tor:1});}var tc=0;o.sort(function(p,q2){return q2.a-p.a;});o.forEach(function(q){if(tc<3&&q.a>=.9){q.tor=1;tc++;}});}}
 SC=o;SCt=ts;SCv=wxv;}return SC;}
 function vel(wx,wy,c,ts){var S=stc(ts),ue=8+WX.sh*.3,vx=.8*ue,vy=-.6*ue,ex=wx-c[0],ey=wy-c[1],dd=Math.sqrt(ex*ex+ey*ey)||1,k,q,rx,ry,r,f,rc,vm,t;
 for(k=0;k<S.length;k++){q=S[k];rx=wx-q.x;ry=wy-q.y;if(Math.abs(rx)>5*q.g||Math.abs(ry)>5*q.g)continue;r=Math.sqrt(rx*rx+ry*ry)||.01;
@@ -264,14 +356,14 @@ var m=wmode();g("wn").textContent=m===3?"Winter: snow bands":m===2?"QLCS squall 
 if(nd!==true)drawRadar(performance.now());}
 ["wt","wdp","wc","ws","wm"].forEach(function(id){var e=document.getElementById(id);e.oninput=function(){wsync();};e.onchange=function(){wsync();};});
 wsync(true);var selRad=null;document.getElementById("rh").onclick=function(){selRad=null;stat();drawRadar(performance.now());};stat();
-function dbz(wx,wy,c,i,ts){var S=stc(ts),s=0,k,q,d2,rx,ry;for(k=0;k<S.length;k++){q=S[k];if(Math.abs(wx-q.x)>5*q.g||Math.abs(wy-q.y)>5*q.g)continue;rx=wx-q.x+q.g*.4*Math.sin(wy*.55+k*2.1+ds);ry=wy-q.y+q.g*.4*Math.sin(wx*.5+k*1.3-ds);d2=rx*rx+ry*ry;s+=q.a*Math.exp(-d2/(2*q.g*q.g))*(.8+.35*Math.sin(wx*.9+wy*.7+k));}return s*55+(hs(Math.round(wx/.8),Math.round(wy/.8),Math.floor(ts/6))-.5)*5;}
+function dbz(wx,wy,c,i,ts){var S=stc(ts),s=0,k,q,d2,rx,ry,rr,ang,hook;for(k=0;k<S.length;k++){q=S[k];if(Math.abs(wx-q.x)>5*q.g||Math.abs(wy-q.y)>5*q.g)continue;rx=wx-q.x+q.g*.4*Math.sin(wy*.55+k*2.1+ds);ry=wy-q.y+q.g*.4*Math.sin(wx*.5+k*1.3-ds);d2=rx*rx+ry*ry;s+=q.a*Math.exp(-d2/(2*q.g*q.g))*(.8+.35*Math.sin(wx*.9+wy*.7+k));if(q.tor){rr=Math.sqrt(d2);s+=q.a*.42*Math.exp(-d2/(2*4.4*q.g*q.g));ang=Math.atan2(ry,rx);hook=rr-q.g*.8;if(ang>.85&&ang<2.8)s+=q.a*.72*Math.exp(-(hook*hook)/(2*.025*q.g*q.g));}}return s*55+(hs(Math.round(wx/.8),Math.round(wy/.8),Math.floor(ts/6))-.5)*5;}
 function drawRadar(t){var z=size(),zw=Math.round(z[0]),zh=Math.round(z[1]);if(cv.width!==zw||cv.height!==zh){cv.width=zw;cv.height=zh;}
 cx.clearRect(0,0,zw,zh);if(!radarOn)return;
 var ts=t/1000,sw=((ts/6)%1)*6.2832,evt=evtDay(),fi=Math.floor(ts/3)%9,pp=prod;
 if(evt&&selRad===16)rs.textContent="Frame "+(fi+1)+" of 9 | Hand sketches by Jack Bushong, NWS Muskegon | SIMULATED";
 rads.forEach(function(a,i){var cf=cfg[i],Rs=R*(cf.rs||3),c=P(a[1],a[2]),sx=c[0]*v.s+v.tx,sy=c[1]*v.s+v.ty,rp=Rs*v.s;
 if(sx+rp<0||sx-rp>zw||sy+rp<0||sy-rp>zh)return;
-if(i!==selRad)return;
+if(!allImg&&i!==selRad)return;
 prod=pp===5?(cf.v?5:0):(cf.dp&&pp<=4?pp:0);gy=!!cf.g;vc0=c;vts=ts;
 var ng=Math.max(12,Math.min(400,Math.round(rp/cf.px))),na=Math.max(60,Math.min(720,Math.round(6.2832*rp/(cf.px*2)))),dg=Rs/ng,da=6.2832/na,mg=Math.max(20,dg*v.s),gi,ai;
 if(!evt){for(gi=0;gi<ng;gi++){var r0=gi*dg,rm2=r0+dg/2;for(ai=0;ai<na;ai++){var b0=ai*da,bm=b0+da/2,wx=c[0]+rm2*Math.sin(bm),wy=c[1]-rm2*Math.cos(bm),px=wx*v.s+v.tx,py=wy*v.s+v.ty;
@@ -301,6 +393,26 @@ function wtc(i,c,sx,sy,Rs,ng,na,dg,da,zw,zh,mg,sw){WF.forEach(function(f,fi){var
 var rb=Math.max(f[3],dg*.75),g0=Math.floor((rr-rb)/dg),g1=Math.floor((rr+rb)/dg),a0=Math.floor((bg-rb/rr)/da),a1=Math.floor((bg+rb/rr)/da),gi,ai,r3,bm,wx,wy,d,age;
 for(gi=g0;gi<=g1;gi++)for(ai=a0;ai<=a1;ai++){r3=(gi+.5)*dg;bm=(ai+.5)*da;wx=c[0]+r3*Math.sin(bm);wy=c[1]-r3*Math.cos(bm);if((wx-p[0])*(wx-p[0])+(wy-p[1])*(wy-p[1])>rb*rb*1.5)continue;if(hs(gi,ai,fi+i)>.8)continue;
 d=28+hs(gi,ai,fi+3)*24;age=((sw-bm)%6.2832+6.2832)%6.2832/6.2832;cx.globalAlpha=.95-.3*age;cx.fillStyle=pc(d,wx,wy,r3/Rs,6);bin(sx,sy,v.s,gi*dg,gi*dg+dg,ai*da,ai*da+da);}});}
+function velocityCouplets(ts){if(selRad===null)return[];var c=P(rads[selRad][1],rads[selRad][2]),range=R*(cfg[selRad].rs||3),found=[];stc(ts).forEach(function(q){if(!q.tor||q.a<.85)return;var dx=q.x-c[0],dy=q.y-c[1],dist=Math.hypot(dx,dy);if(!dist||dist>range)return;var tx=-dy/dist,ty=dx/dist,step=Math.max(1.2,Math.min(2,q.g*.25)),a=vel(q.x+tx*step,q.y+ty*step,c,ts),b=vel(q.x-tx*step,q.y-ty*step,c,ts);if(a*b<0&&Math.abs(a-b)>=18)found.push({inbound:a,outbound:b});});return found;}
+function debrisCandidates(ts){if(selRad===null)return 0;var c=P(rads[selRad][1],rads[selRad][2]),range=R*(cfg[selRad].rs||3),count=0;stc(ts).forEach(function(q){if(q.tor&&q.a>=.85&&Math.hypot(q.x-c[0],q.y-c[1])<=range)count++;});return count;}
+var terminalWindow=document.getElementById("terminalWindow"),terminalLog=document.getElementById("terminalLog"),terminalCommand=document.getElementById("terminalCommand");
+function terminalWrite(text){var row=document.createElement("div");row.textContent=text;terminalLog.appendChild(row);while(terminalLog.childNodes.length>48)terminalLog.removeChild(terminalLog.firstChild);terminalLog.scrollTop=terminalLog.scrollHeight;}
+function terminalSelectRadar(){if(selRad===null)selRad=30;if(selG)selG.classList.remove("sel");selG=null;items.forEach(function(it){if(it.ri===selRad){selG=it.g;}});if(selG)selG.classList.add("sel");}
+function terminalSetProduct(value){terminalSelectRadar();if((value===5&&!cfg[selRad].v)||(value>0&&value<5&&!cfg[selRad].dp)){terminalWrite("Selected site lacks that product; switching to the Dayton custom dual-pol radar.");selRad=30;terminalSelectRadar();fly(39.7589,-84.1916,8);}prod=value;document.getElementById("rp").value=String(value);stat();drawRadar(performance.now());}
+document.getElementById("openTerminal").onclick=function(){terminalWindow.hidden=false;terminalCommand.focus();};
+document.getElementById("terminalClose").onclick=function(){terminalWindow.hidden=true;document.getElementById("openTerminal").focus();};
+window.addEventListener("keydown",function(e){if(e.key==="Escape"&&!terminalWindow.hidden){terminalWindow.hidden=true;document.getElementById("openTerminal").focus();}});
+document.getElementById("terminalForm").onsubmit=function(e){e.preventDefault();var command=terminalCommand.value.trim().toLowerCase();if(!command)return;terminalWrite("> "+command);terminalCommand.value="";
+if(command==="clear"){terminalLog.textContent="SIMULATED RADAR TERMINAL";return;}
+if(command==="help"){terminalWrite("Commands: conduct scan | play frames | stop frames | status | show velocity | show correlation | show reflectivity | clear");terminalWrite("Commands control only this page's simulated radar; no system shell is available.");return;}
+if(command==="conduct scan"||command==="scan"){terminalSelectRadar();if(!cfg[selRad].v){terminalWrite("Selected site has no Doppler velocity; switching to the Dayton custom radar for the simulated velocity scan.");selRad=30;terminalSelectRadar();fly(39.7589,-84.1916,8);}var scanTime=performance.now()/1000;stat();drawRadar(performance.now());var couplets=velocityCouplets(scanTime),debris=debrisCandidates(scanTime);terminalWrite("Simulated scan: "+rads[selRad][0]+" | "+["reflectivity","ZDR","correlation coefficient","hydrometeor class","precipitation type","velocity"][prod]);terminalWrite(couplets.length?couplets.length+" possible velocity couplet(s) detected; this suggests rotation, not a confirmed tornado.":"No clear simulated velocity couplet detected at this site; that does not rule out a tornado.");terminalWrite(debris?debris+" simulated low-CC blue core(s) near rotating cells; possible debris-signature cue only, not proof of a tornado or damage.":"No simulated low-CC debris cue detected.");return;}
+if(command==="play frames"){selRad=16;rd.value="1994-03-08";rdate="1994-03-08";ds=Math.floor(Date.parse(rdate)/864e5);prod=0;document.getElementById("rp").value="0";stat();fly(42.2,-86.7,4);drawRadar(performance.now());terminalWrite("Playing the simulated 9-frame Muskegon sequence. Frames advance automatically.");return;}
+if(command==="stop frames"){rd.value="";rdate=null;ds=Math.floor(Date.now()/864e5);stat();drawRadar(performance.now());terminalWrite("Historical frame playback stopped; live-style simulated sweep continues.");return;}
+if(command==="show velocity"){terminalSetProduct(5);terminalWrite("Velocity view: inbound/outbound red-green couplets may indicate rotation. They do not confirm a tornado.");return;}
+if(command==="show correlation"){terminalSetProduct(2);terminalWrite("Correlation view: simulated blue low-CC pixels may be a debris-signature cue only when colocated with rotation and reflectivity; low CC alone is not proof of a tornado or damage.");return;}
+if(command==="show reflectivity"){terminalSetProduct(0);terminalWrite("Reflectivity view: simulated storm cells include a supercell-style hook echo when the environment supports rotation.");return;}
+if(command==="status"){terminalSelectRadar();terminalWrite("Site: "+rads[selRad][0]+" | Product: "+["reflectivity","ZDR","correlation coefficient","hydrometeor class","precipitation type","velocity"][prod]+" | "+(rdate||"current simulated scene"));return;}
+terminalWrite("Unknown command. Type help for supported commands.");};
 if(!rm)(function rl2(t){if(t-lastD>150){lastD=t;drawRadar(t);}requestAnimationFrame(rl2);})(performance.now());
 window.addEventListener("resize",upd);
 var z0=size();v.tx=z0[0]/2-P(37,-98)[0]*v.s;v.ty=z0[1]/2-P(37,-98)[1]*v.s;upd();show("nexrad");
