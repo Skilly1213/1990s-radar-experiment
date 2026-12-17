@@ -62,13 +62,22 @@ label.lay{display:block;margin:2px 0;cursor:pointer}
 <button class="btn" data-fly="aaor">Aircraft Reports (AAOR)</button>
 <button class="btn" data-fly="marine">C-MAN &amp; Buoys</button>
 <button class="btn" data-fly="terminal">Muskegon WSR-74C</button>
+<button class="btn" data-fly="ohio">Ohio: KILN &amp; TDAY</button>
 </div>
 <div class="bevel" style="padding:6px;background:#fff;color:#000"><b>Layers:</b><div id="layers"></div></div>
 <div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Dual-pol radar:</b><br>
-<label for="rp">Product</label><select id="rp" style="width:100%"><option value="0">Reflectivity (Z)</option><option value="1">Differential reflectivity (ZDR)</option><option value="2">Correlation coefficient (CC)</option><option value="3">Hydrometeor class (HCA)</option></select>
+<label for="rp">Product</label><select id="rp" style="width:100%"><option value="0">Reflectivity (Z)</option><option value="1">Differential reflectivity (ZDR)</option><option value="2">Correlation coefficient (CC)</option><option value="3">Hydrometeor class (HCA)</option><option value="4">Precipitation type</option><option value="5">Velocity (WSR-88D only)</option></select>
 <label for="rd">Date</label><input type="date" id="rd" min="1990-01-01" style="width:100%">
 <button class="btn" id="rn" style="margin-top:4px">Set to now</button>
+<button class="btn" id="rh">Hide radar imagery</button>
 <small>Simulated. Real archives: <a href="https://mrms.ncep.noaa.gov/" target="_blank" rel="noopener">MRMS</a>, <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">Iowa Mesonet</a></small></div>
+<div class="bevel" style="padding:6px;background:#fff;color:#000;margin-top:8px"><b>Atmosphere:</b>
+<label for="wt">Temp <b id="wtv"></b></label><input type="range" id="wt" min="-20" max="110" value="72" style="width:100%">
+<label for="wdp">Dewpoint <b id="wdv"></b></label><input type="range" id="wdp" min="-20" max="85" value="61" style="width:100%">
+<label for="wc">CAPE <b id="wcv"></b></label><input type="range" id="wc" min="0" max="5000" step="50" value="1500" style="width:100%">
+<label for="ws">Shear <b id="wsv"></b></label><input type="range" id="ws" min="0" max="70" value="35" style="width:100%">
+<label for="wm">Storm mode</label><select id="wm" style="width:100%"><option value="0">Auto</option><option value="1">Cells / supercells</option><option value="2">QLCS squall line</option></select>
+<small id="wn"></small></div>
 </div>
 <div>
 <div id="wrap" class="bevel" tabindex="0" aria-label="Zoomable map of North America with weather systems. Arrow keys pan, plus and minus zoom.">
@@ -95,11 +104,15 @@ goes:{n:"GOES I-M Satellite System",y:"Satellite upgrade",c:"#fff",t:"The GOES I
 awips:{n:"AWIPS-90 (Advanced Weather Interactive Processing System)",y:"Forecaster workstation",c:"#f0f",t:"A new interactive processing and display platform for forecasters. It brought observations, models and communications together in a single system."},
 aaor:{n:"Automated Aircraft Observing and Reporting (AAOR)",y:"With ACARS and ASDAR",c:"#0ff",t:"Used together with ACARS and ASDAR to send in-flight weather data from aircraft to the NWS in near real time. Every flight became a moving weather station."},
 marine:{n:"Coastal and Marine Automation (C-MAN and DOMB)",y:"Real-time marine data",c:"#f90",t:"Systems like the Coastal Marine Automation Network (C-MAN) and Deep Ocean Moored Buoys (DOMB) provided real-time marine weather data from the coasts and the open ocean."},
-terminal:{n:"Muskegon Terminal Airport Radar (WSR-74C)",y:"Terminal airport radar site",c:"#9cf",t:"A terminal airport radar site at Muskegon County Airport (KMKG) on the Lake Michigan shore in Michigan, equipped with a WSR-74C Doppler radar. This map shows it as a dual-polarization radar, though the WSR-74C itself was not originally dual-pol."}
+terminal:{n:"Muskegon Terminal Airport Radar (WSR-74C)",y:"Terminal airport radar site",c:"#9cf",t:"A terminal airport radar site at Muskegon County Airport (KMKG) on the Lake Michigan shore in Michigan, equipped with a WSR-74C Doppler radar. The WSR-74C is not dual-polarization, so this site shows only color reflectivity (no dual-pol products) with large, low-resolution pixels."},
+tdwr:{n:"Terminal Doppler Weather Radar: Dayton (TDAY)",y:"FAA terminal radar",c:"#fc0",t:"TDAY is the terminal Doppler radar for Dayton, Ohio, used to spot wind shear and tornadoes near the airport. The marker location is approximate. You described it as a WSR-88D, but TDWRs are a separate FAA radar type, so on this map it has Doppler velocity and fine pixels but no dual-pol."},
+wind:{n:"Wind farms",y:"Radar clutter source",c:"#fff",t:"Wind turbines are tall, fixed and spinning, so radars see them as echoes that never move. On this map they show as bright speckled echoes with jumbled near-zero velocity and low correlation coefficient, which marks them as non-weather. Locations are approximate, and most of these wind farms were built after the 1990s."}
 };
 var asos=[["Seattle",47.4,-122.3],["Portland",45.6,-122.6],["San Francisco",37.6,-122.4],["Los Angeles",33.9,-118.4],["Phoenix",33.4,-112],["Salt Lake City",40.8,-112],["Boise",43.6,-116.2],["Billings",45.8,-108.5],["Denver",39.8,-104.7],["Albuquerque",35,-106.6],["Dallas-Fort Worth",32.9,-97],["Houston",30,-95.3],["Oklahoma City",35.4,-97.6],["Omaha",41.3,-96],["Kansas City",39.3,-94.7],["Minneapolis",44.9,-93.2],["Chicago",42,-87.9],["St. Louis",38.75,-90.4],["Memphis",35,-90],["New Orleans",30,-90.3],["Atlanta",33.6,-84.4],["Miami",25.8,-80.3],["Charlotte",35.2,-80.9],["Washington DC",38.85,-77],["New York",40.6,-73.8],["Boston",42.4,-71],["Detroit",42.2,-83.3],["Cleveland",41.4,-81.9]];
 var nex=[["Norman, OK",35.24,-97.46,1],["Fort Worth, TX",32.57,-97.3],["Amarillo, TX",35.23,-101.7],["Topeka, KS",39,-96.2],["Wichita, KS",37.65,-97.4],["Houston, TX",29.47,-95.08],["Denver, CO",39.79,-104.55],["Chicago, IL",41.6,-88.1],["Atlanta, GA",33.36,-84.57],["Long Island, NY",40.87,-72.86],["Sterling, VA",38.98,-77.48],["Seattle, WA",47.5,-122.5],["Sacramento, CA",38.5,-121.7],["Phoenix, AZ",33.3,-112.3],["Miami, FL",25.6,-80.4],["Minneapolis, MN",44.85,-93.57]];
 var nid=["KTLX","KFWS","KAMA","KTWX","KICT","KHGX","KFTG","KLOT","KFFC","KOKX","KLWX","KATX","KDAX","KIWA","KAMX","KMPX"];
+var ex=[["Wilmington, OH",39.4203,-83.8217,"KILN"],["Grand Rapids, MI",42.8939,-85.5449,"KGRR"],["Detroit, MI",42.6999,-83.4718,"KDTX"],["Cleveland, OH",41.4131,-81.8597,"KCLE"],["Indianapolis, IN",39.7075,-86.2803,"KIND"],["Louisville, KY",37.9753,-85.9438,"KLVX"],["Charleston, WV",38.3111,-81.7228,"KRLX"],["Pittsburgh, PA",40.5317,-80.2181,"KPBZ"],["Lincoln, IL",40.1505,-89.3367,"KILX"],["North Webster, IN",41.3586,-85.7,"KIWX"],["Jackson, KY",37.5908,-83.3131,"KJKL"],["Evansville, IN",38.2603,-87.7247,"KVWX"],["Dayton, OH",39.9024,-84.2194,"TDAY",1]];nid[16]="";ex.forEach(function(a){nid.push(a[3]);});
+var WF=[["Horse Hollow, TX",32.25,-100.05,3],["Roscoe, TX",32.45,-100.55,2.5],["Blue Canyon, OK",34.9,-98.6,2],["Flat Ridge, KS",37.3,-98.2,2],["Smoky Hills, KS",38.9,-98.3,2],["Buffalo Ridge, MN",44.2,-96.3,2.5],["Cedar Creek, CO",40.9,-103.7,2],["Shepherds Flat, OR",45.7,-120,2],["Tehachapi, CA",35,-118.3,2],["Altamont Pass, CA",37.75,-121.65,1.5],["Maple Ridge, NY",43.8,-75.6,2],["Fowler Ridge, IN",40.6,-87.3,2.2],["Blue Creek, OH",40.9,-84.6,1.8],["Timber Road, OH",41.1,-84.5,1.6],["Lake Winds, MI",43.95,-86.45,1.4],["Gratiot County, MI",43.3,-84.6,1.8]];
 var hub=["NWS Headquarters, Silver Spring MD",39,-77];
 var aw=[["Seattle",47.7,-122.2],["Boulder",40,-105.2],["Fort Worth",32.8,-97.3],["Norman",35.2,-97.4],["Miami",25.75,-80.4],["Sacramento",38.6,-121.4],["Chicago",41.6,-88.1]];
 var rt=[[[33.9,-118.4],[40.6,-73.8],"LAX to JFK"],[[47.4,-122.3],[33.6,-84.4],"SEA to ATL"],[[32.9,-97],[42,-87.9],"DFW to ORD"],[[39.8,-104.7],[25.8,-80.3],"DEN to MIA"]];
@@ -141,14 +154,16 @@ s.setAttribute("class","shape");s.setAttribute("fill",col);s.setAttribute("strok
 var t=null;if(label){t=E("text",{x:r+4,y:4},gr);t.textContent=label;t.style.display="none";}
 var it={g:gr,x:q[0],y:q[1],l:l,name:name,t:t,big:big};gr._it=it;items.push(it);return it;}
 asos.forEach(function(a){mkItem("asos","ASOS: "+a[0],a[1],a[2],"sq",5,"#ff0",a[0]);});
-nex.forEach(function(a,i){var it=mkItem("nexrad","WSR-88D: "+a[0]+" ("+nid[i]+")",a[1],a[2],"ci",a[3]?10:6,a[3]?"#f00":"#0c0",a[3]?"Norman, OK (KTLX): first WSR-88D, 1992":a[0]+" ("+nid[i]+")",1);it.id=nid[i];});
+nex.forEach(function(a,i){var it=mkItem("nexrad","WSR-88D: "+a[0]+" ("+nid[i]+")",a[1],a[2],"ci",a[3]?10:6,a[3]?"#f00":"#0c0",a[3]?"Norman, OK (KTLX): first WSR-88D, 1992":a[0]+" ("+nid[i]+")",1);it.id=nid[i];it.ri=i;});
 mkItem("goes","GOES-East (75°W, over the equator)",0,-75,"di",11,"#fff","GOES-East");
 mkItem("goes","GOES-West (135°W, over the equator)",0,-135,"di",11,"#fff","GOES-West");
 mkItem("awips",hub[0],hub[1],hub[2],"sq",10,"#f0f","AWIPS hub");
 aw.forEach(function(a){mkItem("awips","AWIPS forecast office: "+a[0],a[1],a[2],"sq",5,"#f0f",a[0]);});
 rt.forEach(function(r){var m=[(r[0][0]+r[1][0])/2+4,(r[0][1]+r[1][1])/2];mkItem("aaor","Aircraft reports: "+r[2],m[0],m[1],"ci",5,"#0ff",r[2]);});
 mar.forEach(function(a){mkItem("marine",a[0],a[1],a[2],a[3]?"ci":"di",a[3]?8:6,a[3]?"#06f":"#f90",a[0].split(": ")[1]);});
-mkItem("terminal","Muskegon County Airport (KMKG): WSR-74C Doppler radar",43.17,-86.24,"di",9,"#9cf","Muskegon (KMKG) WSR-74C",1);
+mkItem("terminal","Muskegon County Airport (KMKG): WSR-74C Doppler radar",43.17,-86.24,"di",9,"#9cf","Muskegon (KMKG) WSR-74C",1).ri=16;
+ex.forEach(function(a,j){var t=!!a[4],it=mkItem(t?"tdwr":"nexrad",(t?"TDWR: ":"WSR-88D: ")+a[0]+" ("+a[3]+")",a[1],a[2],t?"di":"ci",t?8:6,t?"#fc0":"#0c0",a[0]+" ("+a[3]+")",1);it.ri=17+j;if(!t)it.id=a[3];});
+WF.forEach(function(f){mkItem("wind","Wind farm: "+f[0],f[1],f[2],"ci",4,"#fff",f[0]);});
 var plane=E("text",{"font-size":22,"text-anchor":"middle"},mk);plane.textContent="✈";plane.setAttribute("data-l","aaor");
 
 var v={s:1.2,tx:0,ty:0};
@@ -187,7 +202,7 @@ function show(k,name,id){cur={k:k,name:name,id:id};var o=L[k];info.innerHTML="";
 var y=document.createElement("span");y.className="yr";y.textContent=o.y;info.appendChild(y);
 if(name){var s=document.createElement("p");var b=document.createElement("b");b.textContent="Selected: ";s.appendChild(b);s.appendChild(document.createTextNode(name));info.appendChild(s);}
 var p=document.createElement("p");p.textContent=o.t;info.appendChild(p);
-if(id){var n2=document.createElement("p");n2.textContent="This site is shown as a dual-polarization radar. Echoes on the map are a simulated low-resolution sweep, not live imagery or MRMS data. For the real thing, open this site on the official NWS radar page: ";var a2=document.createElement("a");a2.href="https://radar.weather.gov/station/"+id+"/standard";a2.target="_blank";a2.rel="noopener";a2.textContent="Live "+id+" radar";n2.appendChild(a2);info.appendChild(n2);}
+if(id){var n2=document.createElement("p");n2.textContent=(cfg[nid.indexOf(id)].dp?"This site is shown as a dual-polarization radar. ":"This site is shown as a grayscale, reflectivity-only radar. ")+"Echoes on the map are a simulated low-resolution sweep, not live imagery or MRMS data. For the real thing, open this site on the official NWS radar page: ";var a2=document.createElement("a");a2.href="https://radar.weather.gov/station/"+id+"/standard";a2.target="_blank";a2.rel="noopener";a2.textContent="Live "+id+" radar";n2.appendChild(a2);info.appendChild(n2);}
 var bt=document.createElement("button");bt.className="btn";bt.style.width="auto";bt.textContent="Ask Claude: live status today";info.appendChild(bt);
 var ans=document.createElement("div");ans.id="ans";ans.hidden=true;info.appendChild(ans);
 bt.onclick=function(){ask(bt,ans);};}
@@ -197,86 +212,95 @@ var what=cur.id?"What is the current weather, precipitation and any severe weath
 var r=await sm(what+" Answer in at most four plain sentences.",{webSearch:true,onText:function(x){ans.textContent=x.text;}});
 ans.textContent=r.text;(r.sources||[]).slice(0,3).forEach(function(s){if(/^https?:\/\//.test(s.url)){ans.appendChild(document.createElement("br"));var a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener";a.textContent=s.title||s.url;ans.appendChild(a);}});}
 catch(err){ans.textContent=err&&err.code==="not_granted"?"Permission was declined, so no live lookup.":"The lookup failed. Try again in a moment.";}}
-mk.addEventListener("click",function(e){var n=e.target.closest(".m");if(!n||moved)return;if(selG)selG.classList.remove("sel");selG=n;n.classList.add("sel");show(n._it.l,n._it.name,n._it.id);});
+mk.addEventListener("click",function(e){var n=e.target.closest(".m");if(!n||moved)return;if(selG)selG.classList.remove("sel");selG=n;n.classList.add("sel");if(n._it.ri!==undefined){selRad=n._it.ri;stat();drawRadar(performance.now());}show(n._it.l,n._it.name,n._it.id);});
 mk.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){var n=e.target.closest(".m");if(n){e.preventDefault();moved=0;n.dispatchEvent(new MouseEvent("click",{bubbles:true}));}}});
-var F={asos:[39,-98,1.6],nexrad:[35.24,-97.46,3],goes:[20,-105,1.1],awips:[39,-77,2.4],aaor:[37,-98,1.6],marine:[36,-75,1.8],terminal:[43.17,-86.24,6]};
-document.querySelectorAll("[data-fly]").forEach(function(b){b.onclick=function(){var k=b.dataset.fly,f=F[k];fly(f[0],f[1],f[2]);show(k);};});
+var F={asos:[39,-98,1.6],nexrad:[35.24,-97.46,3],goes:[20,-105,1.1],awips:[39,-77,2.4],aaor:[37,-98,1.6],marine:[36,-75,1.8],terminal:[43.17,-86.24,6],ohio:[39.7,-84.1,5]};
+document.querySelectorAll("[data-fly]").forEach(function(b){b.onclick=function(){var k=b.dataset.fly,f=F[k];fly(f[0],f[1],f[2]);show(k==="ohio"?"nexrad":k);};});
 var t0=performance.now(),pl=null;
 (function loop(t){var p=rp[0],len=p.getTotalLength(),f=rm?.5:((t-t0)/9000)%1,pt=p.getPointAtLength(f*len),pt2=p.getPointAtLength(Math.min(len,f*len+2));
 var x=pt.x*v.s+v.tx,y=pt.y*v.s+v.ty,ang=Math.atan2(pt2.y-pt.y,pt2.x-pt.x)*180/Math.PI;plane.setAttribute("transform","translate("+x+" "+y+") rotate("+ang+")");plane.setAttribute("dy","7");if(!rm)requestAnimationFrame(loop);})(t0);
 var cv=document.getElementById("rad"),cx=cv.getContext("2d"),radarOn=true,lastD=0;
-var rads=nex.concat([["Muskegon, MI",43.17,-86.24]]),prod=0,ds=Math.floor(Date.now()/864e5),rdate=null;
+var rads=nex.concat([["Muskegon, MI",43.17,-86.24]],ex),prod=0,ds=Math.floor(Date.now()/864e5),rdate=null;
 var rs=document.getElementById("rs"),rd=document.getElementById("rd");rd.max=new Date().toISOString().slice(0,10);
-function stat(){rs.textContent="Dual-pol "+["reflectivity","ZDR","CC","hydrometeor class"][prod]+" | "+(rdate||"now")+" | SIMULATED"+(rdate==="1994-03-08"?" | Muskegon blips recreated from accounts of radar operator Jack Bushong":"");}
-function pc(d,wx,wy,r,nm){if(nm===1&&prod===0)return"#fff";var sm=Math.sin(wx*.21+ds)*Math.sin(wy*.17+Date.now()/25e3),as=Math.abs(sm),hail=d>=50,zdr,cc,k;
+function stat(){rs.textContent="Dual-pol "+["reflectivity","ZDR","CC","hydrometeor class","precip type","velocity"][prod]+" | "+(rdate||"now")+" | SIMULATED"+(selRad==null?" | click a radar site":"")+(evtDay()?(selRad===16?" | Muskegon frames from Jack Bushong sketches":" | clear day: only interference shows. Click KMKG for the 1994 frames"):"");}
+function pc(d,wx,wy,r,nm){if(nm>=3){if(prod===0&&nm===4)return["#777","#999","#bbb"][hs(wx,wy,3)*3|0];if(prod===4)return"#999";if(prod===5)return nm===6?vc((hs(wx,wy,4)-.5)*9):"#9a9";}if(prod===5&&!nm)return vc(vel(wx,wy,vc0,vts));if(nm===1&&prod===0)return"#fff";if(gy&&prod===0){var l=Math.max(70,Math.min(255,Math.round(70+(d-12)*3.6)));return"rgb("+l+","+l+","+l+")";}var sm=Math.sin(wx*.21+ds)*Math.sin(wy*.17+Date.now()/25e3),as=Math.abs(sm),hail=d>=50,zdr,cc,k;
 if(hail){zdr=.2*sm;cc=.8-.08*as;k=5;}else{zdr=Math.max(-.3,Math.min(3,.06*(d-12)+.6*sm));if(d>=38&&sm>.3)zdr+=1.4;cc=.985-.012*as;k=d<24?1:d<34?2:3;if(d<20){cc=.9-.1*as;k=0;}}
-if(nm){zdr=nm===1?3.2:.4;cc=nm===1?.75:.8;k=0;}
+if(WX.t<=0){zdr=.3+.2*sm;cc=.975;k=6;}
+if(nm){zdr=nm===1?3.2:.4;cc=nm===1?.75:nm>=3?.6:.8;k=0;}
 if(Math.abs(r-.45)<.035){cc=Math.min(cc,.92-.03*as);zdr+=.8;k=4;}
+if(prod===4){if(WX.t<=0)return d<24?"#cfe8ff":d<34?"#7fb8ff":"#2f6fe0";if(WX.t<=3)return"#c6f";if(hail)return"#e00";return d<24?"#4fd":d<34?"#0b0":d<44?"#ee0":"#f90";}
 if(prod===1)return zdr<.3?"#68f":zdr<1?"#4c4":zdr<2?"#ee0":zdr<3?"#f90":"#e00";
 if(prod===2)return cc>=.97?"#4c4":cc>=.92?"#ee0":cc>=.85?"#f90":"#e00";
-if(prod===3)return["#999","#4fd","#0b0","#ee0","#c6f","#e00"][k];
-return d<24?"#4fd":d<34?"#0b0":d<44?"#ee0":d<54?"#f90":"#e00";}
+if(prod===3)return["#999","#4fd","#0b0","#ee0","#c6f","#e00","#9cf"][k];
+return d<8?"#35c":d<16?"#38f":d<24?"#4fd":d<34?"#0b0":d<44?"#ee0":d<54?"#f90":"#e00";}
 document.getElementById("rp").onchange=function(){prod=+this.value;stat();drawRadar(performance.now());};
-rd.onchange=function(){if(this.value){rdate=this.value;ds=Math.floor(Date.parse(this.value)/864e5);}else{rdate=null;ds=Math.floor(Date.now()/864e5);}stat();if(rdate==="1994-03-08"){fly(43.02,-86.4,6);show("terminal");}drawRadar(performance.now());};
+rd.onchange=function(){if(this.value){rdate=this.value;ds=Math.floor(Date.parse(this.value)/864e5);}else{rdate=null;ds=Math.floor(Date.now()/864e5);}stat();if(evtDay()){selRad=16;fly(42.2,-86.7,4);show("terminal");}drawRadar(performance.now());};
 document.getElementById("rn").onclick=function(){rd.value="";rdate=null;ds=Math.floor(Date.now()/864e5);stat();drawRadar(performance.now());};
 stat();
 function hs(x,y,s){var n=Math.sin(x*12.9898+y*78.233+s*37.719)*43758.5453;return n-Math.floor(n);}
-function dbzOld(wx,wy,c,i,ts){var s=0,j,a,rr,px,py,sg,d2,amp=[1,.35,.8,.2,.6,1,.3,.9,.5,.7,.4,1,.25,.15,.9,.6][i%16];
-for(j=0;j<4;j++){a=j*1.9+i*2.3+ds*.9+ts*(.035+j*.01);rr=R*(.25+.5*((j*37+i*11)%10)/10);px=c[0]+rr*Math.cos(a);py=c[1]+rr*Math.sin(a);sg=R*(.16+.07*Math.sin(ts*.2+j+i));d2=(wx-px)*(wx-px)+(wy-py)*(wy-py);s+=Math.exp(-d2/(2*sg*sg));}
-return s*amp*(.5+1.1*hs(ds,i,5))*55+(hs(Math.round(wx/1.2),Math.round(wy/1.2),Math.floor(ts/6)+i)-.5)*14;}
-function drawRadarOld(t){var z=size(),zw=Math.round(z[0]),zh=Math.round(z[1]);if(cv.width!==zw||cv.height!==zh){cv.width=zw;cv.height=zh;}
-cx.clearRect(0,0,zw,zh);if(!radarOn)return;
-var ts=t/1000,sw=((ts/6)%1)*6.2832,q=2;
-rads.forEach(function(a,i){var c=P(a[1],a[2]),sx=c[0]*v.s+v.tx,sy=c[1]*v.s+v.ty,rp=R*v.s;
-if(sx+rp<0||sx-rp>zw||sy+rp<0||sy-rp>zh)return;
-var x0=Math.max(c[0]-R,-v.tx/v.s),x1=Math.min(c[0]+R,(zw-v.tx)/v.s),y0=Math.max(c[1]-R,-v.ty/v.s),y1=Math.min(c[1]+R,(zh-v.ty)/v.s);
-x0=Math.floor(x0/q)*q;y0=Math.floor(y0/q)*q;
-for(var wx=x0;wx<x1;wx+=q)for(var wy=y0;wy<y1;wy+=q){var dx=wx+q/2-c[0],dy=wy+q/2-c[1];if(dx*dx+dy*dy>R*R)continue;var d=dbz(wx,wy,c,i,ts);if(d<14)continue;
-var ang=Math.atan2(dx,-dy);if(ang<0)ang+=6.2832;var age=((sw-ang)%6.2832+6.2832)%6.2832/6.2832;
-cx.globalAlpha=.9-.6*age;cx.fillStyle=pc(d,wx,wy,Math.sqrt(dx*dx+dy*dy)/R);cx.fillRect(wx*v.s+v.tx,wy*v.s+v.ty,q*v.s+.6,q*v.s+.6);}
-cx.globalAlpha=1;cx.strokeStyle="#060";cx.lineWidth=1;cx.beginPath();cx.arc(sx,sy,rp,0,6.2832);cx.stroke();
-cx.strokeStyle="#0f0";cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+rp*Math.sin(sw),sy-rp*Math.cos(sw));cx.stroke();});}
 function bin(sx,sy,s,r0,r1,b0,b1){var o=1.5708;cx.beginPath();cx.arc(sx,sy,r1*s,b0-o,b1-o);cx.arc(sx,sy,r0*s,b1-o,b0-o,true);cx.closePath();cx.fill();}
-function drawRadar2(t){var z=size(),zw=Math.round(z[0]),zh=Math.round(z[1]);if(cv.width!==zw||cv.height!==zh){cv.width=zw;cv.height=zh;}
-cx.clearRect(0,0,zw,zh);if(!radarOn)return;
-var ts=t/1000,sw=((ts/6)%1)*6.2832,evt=rdate==="1994-03-08";
-rads.forEach(function(a,i){var c=P(a[1],a[2]),sx=c[0]*v.s+v.tx,sy=c[1]*v.s+v.ty,rp=R*v.s;
-if(sx+rp<0||sx-rp>zw||sy+rp<0||sy-rp>zh)return;
-var ng=rp<80?12:24,na=rp<80?60:120,dg=R/ng,da=6.2832/na,mg=Math.max(20,dg*v.s),gi,ai;
-if(!evt){for(gi=0;gi<ng;gi++){var r0=gi*dg,rm2=r0+dg/2;for(ai=0;ai<na;ai++){var b0=ai*da,bm=b0+da/2,wx=c[0]+rm2*Math.sin(bm),wy=c[1]-rm2*Math.cos(bm),px=wx*v.s+v.tx,py=wy*v.s+v.ty;
-if(px<-mg||px>zw+mg||py<-mg||py>zh+mg)continue;
-var d=dbz(wx,wy,c,i,ts);if(d<14)continue;var age=((sw-bm)%6.2832+6.2832)%6.2832/6.2832;
-cx.globalAlpha=.9-.6*age;cx.fillStyle=pc(d,wx,wy,rm2/R);bin(sx,sy,v.s,r0,r0+dg,b0,b0+da);}}}
-else if(i===16){var tri=[[42.98,-86.6],[42.9,-86.45],[43.05,-86.45]],st=Math.floor(ts/3)%8,jump=st>=2&&st<=4;
-for(var k=0;k<9;k++){var h=tri[k%3],bp=P(h[0],h[1]),bx=bp[0]+(k>=3?(hs(k,1,2)-.5)*10:0),by=bp[1]+(k>=3?(hs(k,2,2)-.5)*10:0);
-if(jump){bx+=(hs(k,st,7)*2-1)*60*km;by+=(hs(k,st,8)*2-1)*60*km;}
-var ex=bx-c[0],ey=by-c[1],rr=Math.sqrt(ex*ex+ey*ey),bg=Math.atan2(ex,-ey);if(bg<0)bg+=6.2832;
-var dr=Math.max(dg*.35,3/v.s),d2=Math.max(.03,3/(rr*v.s));cx.globalAlpha=.95;cx.fillStyle=pc(32,bx,by,rr/R,1);bin(sx,sy,v.s,rr-dr/2,rr+dr/2,bg-d2/2,bg+d2/2);}}
-cx.globalAlpha=1;cx.strokeStyle="#060";cx.lineWidth=1;cx.beginPath();cx.arc(sx,sy,rp,0,6.2832);cx.stroke();
-cx.strokeStyle="#0f0";cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+rp*Math.sin(sw),sy-rp*Math.cos(sw));cx.stroke();});}
-var SC=null,SCt=-1;
-function stc(ts){if(SCt!==ts){SC=[];for(var k=0;k<24;k++)SC.push({x:300+((hs(k,1,3)*900+ts*.5+ds*53*(k+1))%900),y:70+hs(k,2,3)*360+30*Math.sin(ts*.05+k+ds),g:6+5*hs(k,3,3),a:.35+.95*hs(ds,k,5)});SCt=ts;}return SC;}
-function dbz(wx,wy,c,i,ts){var S=stc(ts),s=0,k,q,d2;for(k=0;k<24;k++){q=S[k];if(Math.abs(wx-q.x)>5*q.g||Math.abs(wy-q.y)>5*q.g)continue;d2=(wx-q.x)*(wx-q.x)+(wy-q.y)*(wy-q.y);s+=q.a*Math.exp(-d2/(2*q.g*q.g));}return s*55+(hs(Math.round(wx/1.2),Math.round(wy/1.2),Math.floor(ts/6))-.5)*14;}
+var gy=false,cfg=[{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:7},{g:0,dp:1,px:3},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:1,dp:0,px:6},{g:0,dp:1,px:4},{g:1,dp:0,px:6},{g:1,dp:1,px:4},{g:0,dp:1,px:3},{g:0,dp:1,px:3},{g:0,dp:0,px:7,rs:1}].concat(ex.map(function(a){return a[4]?{g:0,dp:0,px:2,rs:1,v:1}:{g:0,dp:1,px:3,v:1};}));cfg.forEach(function(c,j){if(c.v===undefined)c.v=j<16;});
+function evtDay(){return rdate==="1994-03-08"||rdate==="1994-03-09";}
+var FR=[[[42.34,-86.33]],[[42.37,-86.33],[42.16,-86.32],[41.89,-86.34]],[[42.34,-86.35],[42.18,-86.51],[42.13,-86.0]],[[42.40,-86.43],[42.13,-86.56],[42.13,-86.08],[41.96,-86.26]],[[42.40,-86.79],[42.10,-86.51],[42.09,-86.0]],[[42.49,-86.80],[42.18,-86.56],[42.25,-86.31],[41.98,-86.21]],[[42.47,-86.86],[42.20,-87.08],[42.15,-86.60]],[[42.19,-87.28],[42.08,-87.44],[42.05,-87.10]],[[41.91,-87.54]]];
+var SC=null,SCt=-1,SCv=-1,wxv=0,vc0=[0,0],vts=0,WX={t:22,td:16,cape:1500,sh:35,mode:0};
+function wmode(){if(WX.t<=0)return 3;if(WX.mode)return WX.mode;if(WX.cape>=700&&WX.sh>=20&&WX.sh<35)return 2;return 1;}
+function stc(ts){if(SCt!==ts||SCv!==wxv){var m=wmode(),o=[],k,n,j,ca=WX.cape,mult=m===3?.55:(.3+ca/1800);
+if(m===3){for(k=0;k<10;k++)o.push({x:300+((hs(k,1,3)*900+ts*.3+ds*53*(k+1))%900),y:70+hs(k,2,3)*360,g:14+8*hs(k,3,3),a:(.45+.4*hs(ds,k,5))*Math.min(1,.5+(WX.td+20)/40)});}
+else if(m===2){var cx0=320+((ts*.6+ds*47)%700),cy0=110+hs(ds,1,2)*160;for(k=0;k<18;k++){j=k/8.5-1;o.push({x:cx0+j*25+16*(1-j*j),y:cy0+j*66,g:7+4*hs(k,3,3),a:Math.min(1.5,(.85+.35*hs(ds,k,5))*mult),mv:j*j<.6&&hs(k,4,4)>.5});}
+for(k=0;k<8;k++){j=k/3.5-1;o.push({x:cx0+j*25-22-8*hs(k,5,3),y:cy0+j*66,g:12+4*hs(k,6,3),a:.38*mult});}}
+else{n=Math.round(Math.max(2,Math.min(26,4+WX.td*.8)));for(k=0;k<n;k++)o.push({x:300+((hs(k,1,3)*900+ts*.5+ds*53*(k+1))%900),y:70+hs(k,2,3)*360+30*Math.sin(ts*.05+k+ds),g:6+5*hs(k,3,3),a:Math.min(1.5,(.5+.6*hs(ds,k,5))*mult)});
+if(ca>=1500&&WX.sh>=35){var tc=0;o.sort(function(p,q2){return q2.a-p.a;});o.forEach(function(q){if(tc<3&&q.a>=.9){q.tor=1;tc++;}});}}
+SC=o;SCt=ts;SCv=wxv;}return SC;}
+function vel(wx,wy,c,ts){var S=stc(ts),ue=8+WX.sh*.3,vx=.8*ue,vy=-.6*ue,ex=wx-c[0],ey=wy-c[1],dd=Math.sqrt(ex*ex+ey*ey)||1,k,q,rx,ry,r,f,rc,vm,t;
+for(k=0;k<S.length;k++){q=S[k];rx=wx-q.x;ry=wy-q.y;if(Math.abs(rx)>5*q.g||Math.abs(ry)>5*q.g)continue;r=Math.sqrt(rx*rx+ry*ry)||.01;
+f=q.a*Math.exp(-r*r/(2*q.g*q.g));vx+=f*9*rx/r;vy+=f*9*ry/r;
+if(q.tor||q.mv){rc=q.tor?2:1.4;vm=q.tor?32:18;t=r<rc?r/rc:rc/r;vx+=vm*t*ry/r;vy-=vm*t*rx/r;}}
+return(vx*ex+vy*ey)/dd;}
+function vc(v){var a=Math.abs(v);if(v<0)return a<3?"#9a9":a<10?"#4c4":a<20?"#0b0":a<28?"#0f0":"#0ff";return a<3?"#a99":a<10?"#f88":a<20?"#e33":a<28?"#c00":"#f0f";}
+function wsync(nd){var g=function(i){return document.getElementById(i);},tf=+g("wt").value,df=Math.min(+g("wdp").value,tf);
+WX.t=(tf-32)*5/9;WX.td=(df-32)*5/9;WX.cape=+g("wc").value;WX.sh=+g("ws").value;WX.mode=+g("wm").value;wxv++;
+g("wtv").textContent=tf+"\u00b0F";g("wdv").textContent=df+"\u00b0F";g("wcv").textContent=WX.cape+" J/kg";g("wsv").textContent=WX.sh+" kt";
+var m=wmode();g("wn").textContent=m===3?"Winter: snow bands":m===2?"QLCS squall line":WX.cape>=1500&&WX.sh>=35?"Supercells: hail and tornado-capable":WX.cape>=1500?"Strong cells with hail":"Scattered cells";
+if(nd!==true)drawRadar(performance.now());}
+["wt","wdp","wc","ws","wm"].forEach(function(id){var e=document.getElementById(id);e.oninput=function(){wsync();};e.onchange=function(){wsync();};});
+wsync(true);var selRad=null;document.getElementById("rh").onclick=function(){selRad=null;stat();drawRadar(performance.now());};stat();
+function dbz(wx,wy,c,i,ts){var S=stc(ts),s=0,k,q,d2,rx,ry;for(k=0;k<S.length;k++){q=S[k];if(Math.abs(wx-q.x)>5*q.g||Math.abs(wy-q.y)>5*q.g)continue;rx=wx-q.x+q.g*.4*Math.sin(wy*.55+k*2.1+ds);ry=wy-q.y+q.g*.4*Math.sin(wx*.5+k*1.3-ds);d2=rx*rx+ry*ry;s+=q.a*Math.exp(-d2/(2*q.g*q.g))*(.8+.35*Math.sin(wx*.9+wy*.7+k));}return s*55+(hs(Math.round(wx/.8),Math.round(wy/.8),Math.floor(ts/6))-.5)*5;}
 function drawRadar(t){var z=size(),zw=Math.round(z[0]),zh=Math.round(z[1]);if(cv.width!==zw||cv.height!==zh){cv.width=zw;cv.height=zh;}
 cx.clearRect(0,0,zw,zh);if(!radarOn)return;
-var ts=t/1000,sw=((ts/6)%1)*6.2832,evt=rdate==="1994-03-08";
-rads.forEach(function(a,i){var Rs=i===16?R:R*3,c=P(a[1],a[2]),sx=c[0]*v.s+v.tx,sy=c[1]*v.s+v.ty,rp=Rs*v.s;
+var ts=t/1000,sw=((ts/6)%1)*6.2832,evt=evtDay(),fi=Math.floor(ts/3)%9,pp=prod;
+if(evt&&selRad===16)rs.textContent="Frame "+(fi+1)+" of 9 | Hand sketches by Jack Bushong, NWS Muskegon | SIMULATED";
+rads.forEach(function(a,i){var cf=cfg[i],Rs=R*(cf.rs||3),c=P(a[1],a[2]),sx=c[0]*v.s+v.tx,sy=c[1]*v.s+v.ty,rp=Rs*v.s;
 if(sx+rp<0||sx-rp>zw||sy+rp<0||sy-rp>zh)return;
-var ng=Math.max(12,Math.min(400,Math.round(rp/3))),na=Math.max(60,Math.min(720,Math.round(6.2832*rp/6))),dg=Rs/ng,da=6.2832/na,mg=Math.max(20,dg*v.s),gi,ai;
+if(i!==selRad)return;
+prod=pp===5?(cf.v?5:0):(cf.dp&&pp<=4?pp:0);gy=!!cf.g;vc0=c;vts=ts;
+var ng=Math.max(12,Math.min(400,Math.round(rp/cf.px))),na=Math.max(60,Math.min(720,Math.round(6.2832*rp/(cf.px*2)))),dg=Rs/ng,da=6.2832/na,mg=Math.max(20,dg*v.s),gi,ai;
 if(!evt){for(gi=0;gi<ng;gi++){var r0=gi*dg,rm2=r0+dg/2;for(ai=0;ai<na;ai++){var b0=ai*da,bm=b0+da/2,wx=c[0]+rm2*Math.sin(bm),wy=c[1]-rm2*Math.cos(bm),px=wx*v.s+v.tx,py=wy*v.s+v.ty;
 if(px<-mg||px>zw+mg||py<-mg||py>zh+mg)continue;
 var d=dbz(wx,wy,c,i,ts);if(d<14)continue;var age=((sw-bm)%6.2832+6.2832)%6.2832/6.2832;
-cx.globalAlpha=.6-.4*age;cx.fillStyle=pc(d,wx,wy,rm2/Rs);bin(sx,sy,v.s,r0,r0+dg,b0,b0+da);}}
+cx.globalAlpha=.9-.3*age;cx.fillStyle=pc(d,wx,wy,rm2/Rs);bin(sx,sy,v.s,r0,r0+dg,b0,b0+da);}}
 stc(ts).forEach(function(q){if(q.a<1)return;var ex=q.x-c[0],ey=q.y-c[1],rc=Math.sqrt(ex*ex+ey*ey);if(rc>Rs||rc<dg)return;var bg=Math.atan2(ex,-ey);if(bg<0)bg+=6.2832;
 var a0=Math.floor(bg/da)*da,g0=Math.max(0,Math.ceil((rc+.8*q.g)/dg)),g1=Math.min(ng-1,Math.floor((rc+2.4*q.g)/dg));cx.globalAlpha=.8;
 for(var g=g0;g<=g1;g++){cx.fillStyle=pc(22,0,0,(g*dg+dg/2)/Rs,2);bin(sx,sy,v.s,g*dg,g*dg+dg,a0,a0+da);}});}
-else if(i===16){var tri=[[42.98,-86.6],[42.9,-86.45],[43.05,-86.45]],st=Math.floor(ts/3)%8,jump=st>=2&&st<=4;
-for(var k=0;k<9;k++){var h=tri[k%3],bp=P(h[0],h[1]),bx=bp[0]+(k>=3?(hs(k,1,2)-.5)*10:0),by=bp[1]+(k>=3?(hs(k,2,2)-.5)*10:0);
-if(jump){bx+=(hs(k,st,7)*2-1)*60*km;by+=(hs(k,st,8)*2-1)*60*km;}
-var ex=bx-c[0],ey=by-c[1],rr=Math.sqrt(ex*ex+ey*ey),bg=Math.atan2(ex,-ey);if(bg<0)bg+=6.2832;
-var dr=Math.max(dg*.35,3/v.s),d2=Math.max(.03,3/(rr*v.s));cx.globalAlpha=.95;cx.fillStyle=pc(32,bx,by,rr/Rs,1);bin(sx,sy,v.s,rr-dr/2,rr+dr/2,bg-d2/2,bg+d2/2);}}
+else if(i===16){var bl=FR[fi],mx=0,my=0,rm4=3,dot=function(bx,by,rb){var ex=bx-c[0],ey=by-c[1],rr=Math.sqrt(ex*ex+ey*ey),bg=Math.atan2(ex,-ey);if(bg<0)bg+=6.2832;cx.globalAlpha=.95;
+if(rb<=0){cx.fillStyle=pc(20+hs(bx,by,2)*30,bx,by,rr/Rs,5);var dr=Math.max(dg*.2,3/v.s),d2=Math.max(.02,3/(rr*v.s));bin(sx,sy,v.s,rr-dr/2,rr+dr/2,bg-d2/2,bg+d2/2);return;}
+var g0=Math.floor((rr-rb)/dg),g1=Math.floor((rr+rb)/dg),a0=Math.floor((bg-rb/rr)/da),a1=Math.floor((bg+rb/rr)/da);
+for(var g=g0;g<=g1;g++)for(var q=a0;q<=a1;q++){var r3=(g+.5)*dg,bm2=(q+.5)*da,wx=c[0]+r3*Math.sin(bm2),wy=c[1]-r3*Math.cos(bm2);var e2=(wx-bx)*(wx-bx)+(wy-by)*(wy-by);if(e2<=rb*rb*1.3){cx.fillStyle=pc(52-22*Math.sqrt(e2)/rb,wx,wy,r3/Rs,5);bin(sx,sy,v.s,g*dg,g*dg+dg,q*da,q*da+da);}}};
+bl.forEach(function(b){var p=P(b[0],b[1]);mx+=p[0]/bl.length;my+=p[1]/bl.length;});
+bl.forEach(function(b){var p=P(b[0],b[1]);rm4=Math.max(rm4,Math.hypot(p[0]-mx,p[1]-my)+2.5);if(fi===8){for(var k=0;k<24;k++)dot(p[0]+(hs(k,1,4)-.5)*5,p[1]+(hs(k,2,4)-.5)*5,0);}else dot(p[0],p[1],Math.max(1.1,dg*.7));});
+cx.globalAlpha=1;cx.strokeStyle="#fff";cx.lineWidth=1.5;cx.setLineDash([4,3]);cx.beginPath();cx.arc(mx*v.s+v.tx,my*v.s+v.ty,rm4*v.s,0,6.2832);cx.stroke();cx.setLineDash([]);}
+if(!evt||i!==16){emi(i,c,sx,sy,Rs,ng,na,dg,da,zw,zh,mg,sw);wtc(i,c,sx,sy,Rs,ng,na,dg,da,zw,zh,mg,sw);}
 cx.globalAlpha=1;cx.strokeStyle="#060";cx.lineWidth=1;cx.beginPath();cx.arc(sx,sy,rp,0,6.2832);cx.stroke();
-cx.strokeStyle="#0f0";cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+rp*Math.sin(sw),sy-rp*Math.cos(sw));cx.stroke();});}
+cx.strokeStyle="#0f0";cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(sx+rp*Math.sin(sw),sy-rp*Math.cos(sw));cx.stroke();prod=pp;gy=false;});}
+function emi(i,c,sx,sy,Rs,ng,na,dg,da,zw,zh,mg,sw){var s,ns=5+Math.floor(hs(i,1,6)*5),gi,ai,sp,w,r,bm,wx,wy,px,py,d,age,pr,cr=Math.max(3,Math.round(ng*.12));
+for(s=0;s<ns;s++){sp=Math.floor(hs(i,s+2,7)*na);w=hs(i,s,8)>.5?2:1;pr=.35+.4*hs(i,s,9);
+for(ai=sp;ai<sp+w;ai++){bm=(ai+.5)*da;for(gi=cr;gi<ng;gi++){if(hs(gi,ai,i+11)>pr*(1-.5*gi/ng))continue;r=(gi+.5)*dg;wx=c[0]+r*Math.sin(bm);wy=c[1]-r*Math.cos(bm);px=wx*v.s+v.tx;py=wy*v.s+v.ty;if(px<-mg||px>zw+mg||py<-mg||py>zh+mg)continue;
+d=hs(gi,ai,i+3)*26-3;if(hs(gi,ai,i+5)>.97)d+=28;age=((sw-bm)%6.2832+6.2832)%6.2832/6.2832;cx.globalAlpha=.9-.5*age;cx.fillStyle=pc(d,wx,wy,r/Rs,3);bin(sx,sy,v.s,gi*dg,gi*dg+dg,ai*da,ai*da+da);}}}
+for(gi=0;gi<cr;gi++){var mm=Math.max(1,Math.round(1/((gi+.5)*da)));for(ai=0;ai<na;ai+=mm){if(hs(gi,ai,i+21)>.75*(1-gi/cr))continue;bm=(ai+mm/2)*da;r=(gi+.5)*dg;wx=c[0]+r*Math.sin(bm);wy=c[1]-r*Math.cos(bm);px=wx*v.s+v.tx;py=wy*v.s+v.ty;if(px<-mg||px>zw+mg||py<-mg||py>zh+mg)continue;
+cx.globalAlpha=.8;cx.fillStyle=pc(5,wx,wy,r/Rs,4);bin(sx,sy,v.s,gi*dg,gi*dg+dg,ai*da,(ai+mm)*da);}}}
+function wtc(i,c,sx,sy,Rs,ng,na,dg,da,zw,zh,mg,sw){WF.forEach(function(f,fi){var p=P(f[1],f[2]),qx=p[0]-c[0],qy=p[1]-c[1],rr=Math.sqrt(qx*qx+qy*qy);if(rr>Rs||rr<dg)return;var bg=Math.atan2(qx,-qy);if(bg<0)bg+=6.2832;
+var rb=Math.max(f[3],dg*.75),g0=Math.floor((rr-rb)/dg),g1=Math.floor((rr+rb)/dg),a0=Math.floor((bg-rb/rr)/da),a1=Math.floor((bg+rb/rr)/da),gi,ai,r3,bm,wx,wy,d,age;
+for(gi=g0;gi<=g1;gi++)for(ai=a0;ai<=a1;ai++){r3=(gi+.5)*dg;bm=(ai+.5)*da;wx=c[0]+r3*Math.sin(bm);wy=c[1]-r3*Math.cos(bm);if((wx-p[0])*(wx-p[0])+(wy-p[1])*(wy-p[1])>rb*rb*1.5)continue;if(hs(gi,ai,fi+i)>.8)continue;
+d=28+hs(gi,ai,fi+3)*24;age=((sw-bm)%6.2832+6.2832)%6.2832/6.2832;cx.globalAlpha=.95-.3*age;cx.fillStyle=pc(d,wx,wy,r3/Rs,6);bin(sx,sy,v.s,gi*dg,gi*dg+dg,ai*da,ai*da+da);}});}
 if(!rm)(function rl2(t){if(t-lastD>150){lastD=t;drawRadar(t);}requestAnimationFrame(rl2);})(performance.now());
 window.addEventListener("resize",upd);
 var z0=size();v.tx=z0[0]/2-P(37,-98)[0]*v.s;v.ty=z0[1]/2-P(37,-98)[1]*v.s;upd();show("nexrad");
